@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "PolyTrack TAS & Utility Mod Menu",
-  "version": "2.0.0",
-  "description": "Uitgebreid client-side TAS & utility mod menu voor PolyTrack met slow-motion, frame-advance, TAS Timeline Editor, Run Manager, lokale Split Timer en uitgebreide HUD.",
+  "version": "2.1.0",
+  "description": "Uitgebreid client-side TAS & utility mod menu voor PolyTrack met slow-motion, frame-advance, 1-Map Multi-Car WASM AI + 3D Swarm, Auto-Respawn, TAS Timeline Editor, Run Manager en lokale Split Timer.",
   "permissions": [
     "storage",
     "activeTab"
@@ -35,7 +35,10 @@
       ],
       "js": [
         "src/injected/clock-engine.js",
+        "src/injected/swarm-3d.js",
+        "src/injected/physics-pool.js",
         "src/injected/tas-core.js",
+        "src/injected/nn-engine.js",
         "src/injected/ai-evolver.js",
         "src/injected/ui-styles.js",
         "src/injected/ui-overlay.js"
