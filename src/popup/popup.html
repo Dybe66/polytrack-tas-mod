@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <title>PolyTrack TAS Utility</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="header">
+    <div>
+      <span class="title">PolyTrack Utility</span>
+      <span class="badge">TAS v2</span>
+    </div>
+    <span class="dot" id="status-dot" title="Status"></span>
+  </div>
+
+  <div class="card" id="live-card">
+    <div class="status-text" id="status-text">Controleren of PolyTrack open is...</div>
+    <div class="stats" id="live-stats" style="display:none;">
+      <div><span>FPS</span><strong id="st-fps">--</strong></div>
+      <div><span>Speed</span><strong id="st-speed">1.00x</strong></div>
+      <div><span>Frame</span><strong id="st-frame">0</strong></div>
+    </div>
+  </div>
+
+  <div class="controls" id="controls" style="display:none;">
+    <button class="btn btn-primary" id="btn-toggle-menu">Menu tonen / verbergen (F2)</button>
+    <button class="btn" id="btn-toggle-pause">Pauzeren / Hervatten (P)</button>
+    <div class="presets">
+      <button class="preset" data-speed="0.25">0.25x</button>
+      <button class="preset" data-speed="0.5">0.5x</button>
+      <button class="preset" data-speed="1.0">1.0x</button>
+      <button class="preset" data-speed="1.5">1.5x</button>
+    </div>
+  </div>
+
+  <div class="card" id="open-card" style="display:none;">
+    <button class="btn btn-primary" id="btn-open-game">Open PolyTrack</button>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span class="label">Opgeslagen TAS-runs</span>
+      <span class="muted" id="runs-count">0</span>
+    </div>
+    <div class="runs-list" id="runs-list"></div>
+  </div>
+
+  <div class="footer">Alleen voor lokale TAS & oefening.</div>
+  <script src="popup.js"></script>
+</body>
+</html>

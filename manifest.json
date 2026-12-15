@@ -1,0 +1,61 @@
+{
+  "manifest_version": 3,
+  "name": "PolyTrack TAS & Utility Mod Menu",
+  "version": "2.0.0",
+  "description": "Uitgebreid client-side TAS & utility mod menu voor PolyTrack met slow-motion, frame-advance, TAS Timeline Editor, Run Manager, lokale Split Timer en uitgebreide HUD.",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://polytrack-game.com/*",
+    "https://www.polytrack-game.com/*",
+    "https://*.kodub.com/*"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_title": "PolyTrack TAS & Utility",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://polytrack-game.com/*",
+        "https://www.polytrack-game.com/*",
+        "https://*.kodub.com/*"
+      ],
+      "js": [
+        "src/injected/clock-engine.js",
+        "src/injected/tas-core.js",
+        "src/injected/ai-evolver.js",
+        "src/injected/ui-styles.js",
+        "src/injected/ui-overlay.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://polytrack-game.com/*",
+        "https://www.polytrack-game.com/*",
+        "https://*.kodub.com/*"
+      ],
+      "js": [
+        "src/content/bridge.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false,
+      "world": "ISOLATED"
+    }
+  ]
+}
