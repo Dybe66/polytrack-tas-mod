@@ -1,15 +1,15 @@
-﻿(function () {
+(function () {
   'use strict';
 
-  const ns = window.__PolyTrackTAS;
+  const ns = window.__TASAntigravity;
   if (!ns || !ns.isTopFrame || ns.coreInitialized) return;
 
   const { clock } = ns;
 
   const STORAGE_KEYS = {
-    runs: 'pt_tas_runs_v2',
-    pbs: 'pt_tas_pbs_v2',
-    settings: 'pt_tas_settings_v2',
+    runs: 'ag_tas_runs_v3',
+    pbs: 'ag_tas_pbs_v3',
+    settings: 'ag_tas_settings_v3',
   };
 
   const TRACKED_KEYS = new Map([
@@ -44,7 +44,7 @@
     } catch (_) {}
     // Synchroniseer ook naar chrome.storage.local via bridge.js
     window.postMessage(
-      { __ptTasBridge: true, direction: 'to-ext', action: 'storageSet', key, value: val },
+      { __agTasBridge: true, direction: 'to-ext', action: 'storageSet', key, value: val },
       '*'
     );
   }
@@ -2051,7 +2051,7 @@
     if (e.type === 'keydown' && !e.repeat && settings.hotkeysEnabled && !isTyping) {
       if (e.code === 'F2') {
         e.preventDefault?.();
-        window.dispatchEvent(new CustomEvent('pt-tas-toggle-menu'));
+        window.dispatchEvent(new CustomEvent('ag-tas-toggle-menu'));
         return;
       }
       if (e.code === 'KeyP') {
@@ -2119,18 +2119,18 @@
 
   window.addEventListener('keydown', processRealKey, true);
   window.addEventListener('keyup', processRealKey, true);
-  window.addEventListener('pt-tas-iframe-key', (ev) => {
+  window.addEventListener('ag-tas-iframe-key', (ev) => {
     if (ev.detail) processRealKey(ev.detail);
   });
 
   // Luister naar commando's van de extensie-popup via bridge.js
   window.addEventListener('message', (e) => {
     const data = e.data;
-    if (!data || !data.__ptTasBridge || data.direction !== 'to-page') return;
+    if (!data || !data.__agTasBridge || data.direction !== 'to-page') return;
 
     switch (data.action) {
       case 'toggleMenu':
-        window.dispatchEvent(new CustomEvent('pt-tas-toggle-menu'));
+        window.dispatchEvent(new CustomEvent('ag-tas-toggle-menu'));
         break;
       case 'setTimeScale':
         clock.setTimeScale(data.value);
@@ -2141,7 +2141,7 @@
       case 'getStatus':
         window.postMessage(
           {
-            __ptTasBridge: true,
+            __agTasBridge: true,
             direction: 'to-ext',
             action: 'statusReply',
             requestId: data.requestId,

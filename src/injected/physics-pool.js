@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const ns = window.__PolyTrackTAS;
+  const ns = window.__TASAntigravity;
   if (!ns || ns.physicsPoolInitialized) return;
 
   const { orig, simCapture, isTopFrame } = ns;
@@ -2222,7 +2222,7 @@
   if (isTopFrame) {
     window.addEventListener('message', (e) => {
       const d = e.data;
-      if (d && d.__ptTasSync && (d.action === 'simMeta' || d.action === 'telemetry') && e.source && e.source !== window) {
+      if (d && d.__agTasSync && (d.action === 'simMeta' || d.action === 'telemetry') && e.source && e.source !== window) {
         knownGameWindow = e.source;
       }
     });
@@ -2254,7 +2254,7 @@
 
   window.addEventListener('message', (e) => {
     const d = e.data;
-    if (!d || !d.__ptPoolRpc) return;
+    if (!d || !d.__agPoolRpc) return;
 
     // Game iframe ontvangt opdrachten van top frame
     if (!isTopFrame) {
@@ -2266,7 +2266,7 @@
             try {
               window.top.postMessage(
                 {
-                  __ptPoolRpc: true,
+                  __agPoolRpc: true,
                   action: 'botProgress',
                   rpcId,
                   botIndex,
@@ -2282,7 +2282,7 @@
           (res) => {
             try {
               window.top.postMessage(
-                { __ptPoolRpc: true, action: 'batchDone', rpcId, result: res },
+                { __agPoolRpc: true, action: 'batchDone', rpcId, result: res },
                 '*'
               );
             } catch (_) {}
@@ -2290,7 +2290,7 @@
           (err) => {
             try {
               window.top.postMessage(
-                { __ptPoolRpc: true, action: 'batchError', rpcId, error: String(err?.message || err) },
+                { __agPoolRpc: true, action: 'batchError', rpcId, error: String(err?.message || err) },
                 '*'
               );
             } catch (_) {}
@@ -2304,7 +2304,7 @@
             try {
               window.top.postMessage(
                 {
-                  __ptPoolRpc: true,
+                  __agPoolRpc: true,
                   action: 'botProgress',
                   rpcId,
                   botIndex,
@@ -2320,7 +2320,7 @@
           (res) => {
             try {
               window.top.postMessage(
-                { __ptPoolRpc: true, action: 'batchDone', rpcId, result: res },
+                { __agPoolRpc: true, action: 'batchDone', rpcId, result: res },
                 '*'
               );
             } catch (_) {}
@@ -2328,7 +2328,7 @@
           (err) => {
             try {
               window.top.postMessage(
-                { __ptPoolRpc: true, action: 'batchError', rpcId, error: String(err?.message || err) },
+                { __agPoolRpc: true, action: 'batchError', rpcId, error: String(err?.message || err) },
                 '*'
               );
             } catch (_) {}
@@ -2340,7 +2340,7 @@
           (summary) => {
             try {
               window.top.postMessage(
-                { __ptPoolRpc: true, action: 'refDone', rpcId, summary },
+                { __agPoolRpc: true, action: 'refDone', rpcId, summary },
                 '*'
               );
             } catch (_) {}
@@ -2348,7 +2348,7 @@
           (err) => {
             try {
               window.top.postMessage(
-                { __ptPoolRpc: true, action: 'refError', rpcId, error: String(err?.message || err) },
+                { __agPoolRpc: true, action: 'refError', rpcId, error: String(err?.message || err) },
                 '*'
               );
             } catch (_) {}
@@ -2434,7 +2434,7 @@
       remotePending = { rpcId, onProgress: opts.onProgress, resolve, reject };
       targetWin.postMessage(
         {
-          __ptPoolRpc: true,
+          __agPoolRpc: true,
           action: 'evaluateBatch',
           rpcId,
           payload: {
@@ -2478,7 +2478,7 @@
       remotePending = { rpcId, onProgress: opts.onProgress, resolve, reject };
       targetWin.postMessage(
         {
-          __ptPoolRpc: true,
+          __agPoolRpc: true,
           action: 'evaluateNnBatch',
           rpcId,
           payload: {
@@ -2512,7 +2512,7 @@
     return new Promise((resolve, reject) => {
       pendingRefRpcs.set(rpcId, { resolve, reject });
       targetWin.postMessage(
-        { __ptPoolRpc: true, action: 'evaluateReference', rpcId, payload: { carRecording, targetFrames, extraOpts } },
+        { __agPoolRpc: true, action: 'evaluateReference', rpcId, payload: { carRecording, targetFrames, extraOpts } },
         '*'
       );
     });
@@ -2536,7 +2536,7 @@
       }
       const targetWin = findGameIframeWindow();
       try {
-        targetWin?.postMessage({ __ptPoolRpc: true, action: 'cancelBatch' }, '*');
+        targetWin?.postMessage({ __agPoolRpc: true, action: 'cancelBatch' }, '*');
       } catch (_) {}
     }
   }
@@ -2547,7 +2547,7 @@
     } else {
       const targetWin = findGameIframeWindow();
       try {
-        targetWin?.postMessage({ __ptPoolRpc: true, action: 'swarmCmd', payload }, '*');
+        targetWin?.postMessage({ __agPoolRpc: true, action: 'swarmCmd', payload }, '*');
       } catch (_) {}
     }
   }

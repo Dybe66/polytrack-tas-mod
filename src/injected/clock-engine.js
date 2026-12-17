@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  if (window.__PolyTrackTAS && window.__PolyTrackTAS.clockInitialized) return;
+  if (window.__TASAntigravity && window.__TASAntigravity.clockInitialized) return;
 
   const isTopFrame = window === window.top;
   const laneMatch = (window.location.hash || '').match(/pt-lane=(\d+)/);
@@ -213,7 +213,7 @@
     }
     if (!isTopFrame) {
       try {
-        window.top.postMessage({ __ptTasSync: true, action: 'humanLap', payload }, '*');
+        window.top.postMessage({ __agTasSync: true, action: 'humanLap', payload }, '*');
       } catch (_) {}
     }
   }
@@ -298,7 +298,7 @@
     }
     if (!isTopFrame) {
       try {
-        window.top.postMessage({ __ptTasSync: true, action: 'simMeta', payload: meta }, '*');
+        window.top.postMessage({ __agTasSync: true, action: 'simMeta', payload: meta }, '*');
       } catch (_) {}
     }
   }
@@ -333,7 +333,7 @@
     }
     if (!isTopFrame) {
       try {
-        window.top.postMessage({ __ptTasSync: true, action: 'leaderboardMeta', payload: summary }, '*');
+        window.top.postMessage({ __agTasSync: true, action: 'leaderboardMeta', payload: summary }, '*');
       } catch (_) {}
     }
   }
@@ -801,7 +801,7 @@
         let __exactPlaybackCarId = null;
 
         function __handleCtrl(data) {
-          if (!data || !data.__ptTasWorkerCtrl) return false;
+          if (!data || !data.__agTasWorkerCtrl) return false;
           switch (data.action) {
             case 'setTimeScale':
               __updateClock();
@@ -871,7 +871,7 @@
         self.addEventListener = function (type, listener, options) {
           if (type === 'message' && typeof listener === 'function') {
             const wrapped = function (e) {
-              if (e.data && e.data.__ptTasWorkerCtrl) return;
+              if (e.data && e.data.__agTasWorkerCtrl) return;
               return listener.call(this, e);
             };
             __wrappedListeners.set(listener, wrapped);
@@ -899,7 +899,7 @@
               __userOnMessage = fn;
               if (typeof fn === 'function') {
                 __onmessageDesc.set.call(self, function (e) {
-                  if (e.data && e.data.__ptTasWorkerCtrl) return;
+                  if (e.data && e.data.__agTasWorkerCtrl) return;
                   const ev = __filterAndPatchGameMsg(e);
                   if (!ev) return;
                   return fn.call(this, ev);
@@ -919,7 +919,7 @@
   function postToTrackedWorkers(action, payload) {
     for (const worker of trackedWorkers) {
       try {
-        worker.postMessage({ __ptTasWorkerCtrl: true, action, payload });
+        worker.postMessage({ __agTasWorkerCtrl: true, action, payload });
       } catch (_) {
         trackedWorkers.delete(worker);
       }
@@ -950,7 +950,7 @@
 
             worker.postMessage = function (msg, transfer) {
               try {
-                if (msg && !msg.__ptTasWorkerCtrl && typeof msg.messageType === 'number') {
+                if (msg && !msg.__agTasWorkerCtrl && typeof msg.messageType === 'number') {
                   if (msg.messageType === 0 && msg.trackParts && msg.carCollisionShapeVertices) {
                     // MessageType.Init
                     workerIsRealtime = Boolean(msg.isRealtime);
@@ -1046,7 +1046,7 @@
 
           // Synchroniseer direct huidige klok-status
           worker.postMessage({
-            __ptTasWorkerCtrl: true,
+            __agTasWorkerCtrl: true,
             action: 'fullSync',
             payload: {
               timeScale: clockState.timeScale,
@@ -1127,7 +1127,7 @@
     for (const iframe of frames) {
       try {
         iframe.contentWindow?.postMessage(
-          { __ptTasSync: true, action, payload },
+          { __agTasSync: true, action, payload },
           '*'
         );
       } catch (_) {}
@@ -1146,7 +1146,7 @@
     }
     if (!win) return false;
     try {
-      win.postMessage({ __ptTasSync: true, laneId, action, payload }, '*');
+      win.postMessage({ __agTasSync: true, laneId, action, payload }, '*');
       return true;
     } catch (_) {
       laneWindows.delete(laneId);
@@ -1256,7 +1256,7 @@
       for (const worker of trackedRealtimeWorkers) {
         try {
           worker.postMessage({
-            __ptTasWorkerCtrl: true,
+            __agTasWorkerCtrl: true,
             action: 'armExactPlayback',
             payload: carRecording,
           });
@@ -1283,7 +1283,7 @@
   function stopExactPlayback(fromSync = false) {
     for (const worker of trackedRealtimeWorkers) {
       try {
-        worker.postMessage({ __ptTasWorkerCtrl: true, action: 'cancelExactPlayback' });
+        worker.postMessage({ __agTasWorkerCtrl: true, action: 'cancelExactPlayback' });
       } catch (_) {}
     }
     if (!fromSync && isTopFrame) {
@@ -1368,7 +1368,7 @@
 
   window.addEventListener('message', (e) => {
     const data = e.data;
-    if (!data || !data.__ptTasSync) return;
+    if (!data || !data.__agTasSync) return;
 
     if (!isTopFrame) {
       // Als het bericht voor een specifieke lane is bedoeld, negeer andere lanes
@@ -1415,7 +1415,7 @@
             (summary) => {
               try {
                 window.top.postMessage(
-                  { __ptTasSync: true, action: 'leaderboardFetchReply', reqId: data.payload?.reqId, payload: summary },
+                  { __agTasSync: true, action: 'leaderboardFetchReply', reqId: data.payload?.reqId, payload: summary },
                   '*'
                 );
               } catch (_) {}
@@ -1423,7 +1423,7 @@
             (err) => {
               try {
                 window.top.postMessage(
-                  { __ptTasSync: true, action: 'leaderboardFetchReply', reqId: data.payload?.reqId, error: String(err?.message || err) },
+                  { __agTasSync: true, action: 'leaderboardFetchReply', reqId: data.payload?.reqId, error: String(err?.message || err) },
                   '*'
                 );
               } catch (_) {}
@@ -1446,7 +1446,7 @@
       try {
         e.source?.postMessage(
           {
-            __ptTasSync: true,
+            __agTasSync: true,
             laneId: data.laneId,
             action: 'fullSync',
             payload: {
@@ -1458,10 +1458,11 @@
           },
           '*'
         );
+        window.__TASAntigravity?.dababyMod?.broadcastSyncToIframes?.();
       } catch (_) {}
     } else if (data.action === 'iframeKeyEvent') {
       window.dispatchEvent(
-        new CustomEvent('pt-tas-iframe-key', { detail: data.payload })
+        new CustomEvent('ag-tas-iframe-key', { detail: data.payload })
       );
     } else if (data.action === 'telemetry') {
       if (data.laneId !== undefined && data.laneId !== null) {
@@ -1516,7 +1517,7 @@
     } else {
       try {
         window.top.postMessage(
-          { __ptTasSync: true, laneId: myLaneId, action: 'telemetry', payload: t },
+          { __agTasSync: true, laneId: myLaneId, action: 'telemetry', payload: t },
           '*'
         );
       } catch (_) {}
@@ -1525,7 +1526,7 @@
 
   if (!isTopFrame) {
     try {
-      window.top.postMessage({ __ptTasSync: true, laneId: myLaneId, action: 'iframeReady' }, '*');
+      window.top.postMessage({ __agTasSync: true, laneId: myLaneId, action: 'iframeReady' }, '*');
     } catch (_) {}
 
     // Arena-lanes moeten niet de hoofd-HUD of gebruiker-toetsen vervuilen
@@ -1535,7 +1536,7 @@
         try {
           window.top.postMessage(
             {
-              __ptTasSync: true,
+              __agTasSync: true,
               action: 'iframeKeyEvent',
               payload: {
                 type: e.type,
@@ -1605,7 +1606,7 @@
 
   orig.rAF(masterLoop);
 
-  window.__PolyTrackTAS = {
+  window.__TASAntigravity = {
     clockInitialized: true,
     isTopFrame,
     orig,

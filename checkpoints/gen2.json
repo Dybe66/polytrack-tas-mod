@@ -1,0 +1,76 @@
+{
+    "generation":  2,
+    "name":  "Gen 2 (Auto-WR Jager: Sep-CMA + MAP-Elites + Ghost-Fusion -\u003e 1000Hz WR-Hunter)",
+    "timestampUtc":  "2026-12-17T21:27:22.543Z",
+    "budget":  480,
+    "seeds":  [
+                  42,
+                  1337,
+                  2026
+              ],
+    "totalRuns":  15,
+    "totalFinished":  14,
+    "finishRatePct":  93.3,
+    "meanFinishMs":  14579,
+    "compositeScore":  1391.1,
+    "meanRawNoise":  118.9,
+    "meanFinalNoise":  118.9,
+    "elapsedMs":  51742,
+    "tracks":  [
+                   {
+                       "trackId":  "summer_sprint",
+                       "seedsTotal":  3,
+                       "finishedCount":  3,
+                       "bestFinishMs":  11128,
+                       "meanFinishMs":  11821,
+                       "meanProgressPct":  100,
+                       "meanWalls":  39.7,
+                       "meanRawNoise":  96.7,
+                       "meanFinalNoise":  96.7
+                   },
+                   {
+                       "trackId":  "apex_chicanes",
+                       "seedsTotal":  3,
+                       "finishedCount":  2,
+                       "bestFinishMs":  13364,
+                       "meanFinishMs":  13810,
+                       "meanProgressPct":  92.8,
+                       "meanWalls":  1197,
+                       "meanRawNoise":  145,
+                       "meanFinalNoise":  145
+                   },
+                   {
+                       "trackId":  "hairpin_drift",
+                       "seedsTotal":  3,
+                       "finishedCount":  3,
+                       "bestFinishMs":  13400,
+                       "meanFinishMs":  14424,
+                       "meanProgressPct":  100,
+                       "meanWalls":  277,
+                       "meanRawNoise":  140.3,
+                       "meanFinalNoise":  140.3
+                   },
+                   {
+                       "trackId":  "skyline_ramp",
+                       "seedsTotal":  3,
+                       "finishedCount":  3,
+                       "bestFinishMs":  10240,
+                       "meanFinishMs":  10464,
+                       "meanProgressPct":  100,
+                       "meanWalls":  13.3,
+                       "meanRawNoise":  132.3,
+                       "meanFinalNoise":  132.3
+                   },
+                   {
+                       "trackId":  "mount_endurance",
+                       "seedsTotal":  3,
+                       "finishedCount":  3,
+                       "bestFinishMs":  19216,
+                       "meanFinishMs":  22120,
+                       "meanProgressPct":  100,
+                       "meanWalls":  760,
+                       "meanRawNoise":  80.3,
+                       "meanFinalNoise":  80.3
+                   }
+               ]
+}

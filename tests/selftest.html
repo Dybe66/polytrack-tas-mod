@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <title>TAS Antigravity — Autonome V8 Self-Test & Benchmark</title>
+  <style>
+    body { margin: 0; background: #070b14; color: #e2e8f0; font-family: "Segoe UI", system-ui, sans-serif; padding: 14px; }
+    #log { background: #0d1424; border: 1px solid #1e293b; border-radius: 10px; padding: 12px; font-family: Consolas, monospace; font-size: 12px; white-space: pre-wrap; max-height: 45vh; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h2 style="margin:0 0 8px;color:#00f0ff;">TAS Antigravity — Autonome Chromium V8 Self-Test &amp; Multi-Gen Benchmark</h2>
+  <canvas id="screen" width="960" height="540" style="display:none;"></canvas>
+  <pre id="log">Initialiseren...</pre>
+
+  <script>
+  window.__agBootErrors = [];
+  window.addEventListener('error', (e) => { window.__agBootErrors.push(String(e.message || e)); });
+  window.addEventListener('unhandledrejection', (e) => { window.__agBootErrors.push(String(e.reason || e)); });
+  </script>
+  <!-- Laad de ECHTE extensie-modules exact in manifest.json volgorde -->
+  <script src="/src/injected/clock-engine.js"></script>
+  <script src="/src/injected/dababy-assets.js"></script>
+  <script src="/src/injected/dababy-car.js"></script>
+  <script src="/src/injected/swarm-3d.js"></script>
+  <script src="/src/injected/physics-pool.js"></script>
+  <script src="/src/injected/tas-core.js"></script>
+  <script src="/src/injected/nn-engine.js"></script>
+  <script src="/src/injected/ag-ai-brains.js"></script>
+  <script src="/src/injected/ag-race-engineer.js"></script>
+  <script src="/src/injected/ai-evolver.js"></script>
+  <script src="/src/injected/ui-styles.js"></script>
+  <script src="/src/injected/ui-overlay.js"></script>
+  <script src="/tests/sim-bench.js"></script>
+
+  <script>
+  (async function () {
+    const params = new URLSearchParams(window.location.search);
+    const mode = params.get('mode') || 'all';
+    const reqGen = parseInt(params.get('gen') || '-1', 10);
+    const budget = Math.max(120, parseInt(params.get('budget') || '480', 10));
+
+    const tests = [];
+    let passed = 0, failed = 0;
+    const logEl = document.getElementById('log');
+    const log = (s) => { logEl.textContent += '\n' + s; };
+
+    function check(name, cond, detail = '') {
+      const ok = Boolean(cond);
+      if (ok) passed++; else failed++;
+      tests.push({ name, pass: ok, detail: String(detail || '') });
+      log(`${ok ? '[PASS]' : '[FAIL]'} ${name}${detail ? ' -> ' + detail : ''}`);
+    }
+
+    if (window.__agBootErrors.length > 0) {
+      check('Nul JS syntax/boot fouten in alle extensie-modules', false, window.__agBootErrors.join(' | '));
+    } else {
+      check('Nul JS syntax/boot fouten in alle extensie-modules', true);
+    }
+
+    try {
+
+    const ns = window.__TASAntigravity;
+    const bench = window.__AGBench;
+
+    // 1. Core Extensie & Isolatie Self-Tests
+    check('Namespace window.__TASAntigravity geladen (100% gescheiden van __PolyTrackTAS)',
+      Boolean(ns && ns.clock && ns.core && ns.physicsPool && ns.nnEngine && ns.evolver && ns.agBrains && ns.raceEngineer) && !window.__PolyTrackTAS);
+
+    // 2. Fair-Play Upload-Blocker standaard AAN & togglebaar
+    const fp0 = ns.clock.getFairPlayState();
+    check('Fair-Play Leaderboard Upload-Blocker staat standaard AAN', fp0 && fp0.blockUploads === true);
+    ns.clock.setBlockLeaderboardUploads(false);
+    const fp1 = ns.clock.getFairPlayState();
+    ns.clock.setBlockLeaderboardUploads(true);
+    const fp2 = ns.clock.getFairPlayState();
+    check('Fair-Play Upload-Blocker knop werkt bidirectioneel', fp1.blockUploads === false && fp2.blockUploads === true);
+
+    // 3. Echte PolyTrack .ptrec Replay Codec (zlib + Base64Url + 5-kanaals uint24) roundtrip
+    try {
+      const origTr = [
+        { frame: 0, bits: 1 },
+        { frame: 1120, bits: 3 },
+        { frame: 1680, bits: 7 },
+        { frame: 1850, bits: 1 },
+        { frame: 2940, bits: 9 },
+        { frame: 3500, bits: 1 },
+      ];
+      const rec = await ns.physicsPool.encodeTransitionsToRecording(origTr);
+      const parsed = await ns.core.parseUniversalTasInput(rec);
+      const trOut = parsed && (parsed.transitionsMs || parsed.exactTransitionsMs || parsed.transitions);
+      check('Echte PolyTrack .ptrec Replay Codec lossless roundtrip',
+        typeof rec === 'string' && rec.length > 12 && Array.isArray(trOut) && trOut.length === origTr.length,
+        `ptrec=${rec.length}B trans=${trOut?.length}`);
+    } catch (err) {
+      check('Echte PolyTrack .ptrec Replay Codec lossless roundtrip', false, err.message);
+    }
+
+    // 4. Universal TAS Importer (Pastebin 1500,wa)
+    try {
+      const pb = await ns.core.parseUniversalTasInput('0,w\n1500,wa\n1520,w\n2100,wsd\n2350,w');
+      const pbTr = pb && (pb.transitionsMs || pb.exactTransitionsMs || pb.transitions);
+      check('Universal TAS Importer: Pastebin 1000Hz (1500,wa / 2100,wsd)',
+        Boolean(Array.isArray(pbTr) && pbTr.length === 5), `trans=${pbTr?.length}`);
+    } catch (err) {
+      check('Universal TAS Importer: Pastebin 1000Hz', false, err.message);
+    }
+
+    // 5. Testbench determinisme
+    const wTest = ns.nnEngine.createInitialWeights();
+    const sA = bench.simulateTrack(bench.BENCH_TRACKS[0], 'nn', wTest);
+    const sB = bench.simulateTrack(bench.BENCH_TRACKS[0], 'nn', wTest);
+    check('1000Hz JS Benchmark Testbench bit-identiek deterministisch',
+      sA.fitness === sB.fitness && sA.survivedMs === sB.survivedMs && sA.rawTransitions.length === sB.rawTransitions.length);
+
+    // 6. Gen 1+ AI Brains unit tests (indien aanwezig)
+    if (ns.agBrains.version >= 1) {
+      const mapElites = ns.agBrains.createMapElites(3, 3);
+      mapElites.insert({ finished: true, finishMs: 12000, fitness: 12000000, driftRatio: 0.05, steerDensity: 0.2, rawTransitions: [{ frame: 0, bits: 1 }], cpTimes: [4000, 8000] });
+      mapElites.insert({ finished: true, finishMs: 11800, fitness: 12020000, driftRatio: 0.45, steerDensity: 0.7, rawTransitions: [{ frame: 0, bits: 1 }], cpTimes: [3800, 8200] });
+      const stats = mapElites.getStats();
+      check('MAP-Elites 3x3 Niche Archive bewaart verschillende lijnen + Theoretical Best',
+        stats.filledCells === 2 && stats.bestFinishMs === 11800, `cells=${stats.filledCells}/9`);
+
+      const cma = ns.agBrains.createSepCmaSession(907, ns.agBrains.createDeterministicRng(42));
+      const cands = cma.ask(12, ns.agBrains.createDeterministicRng(43));
+      const fits = cands.map((_, i) => 1000 + i * 50);
+      const upd = cma.tell(cands, fits);
+      check('Sep-CMA-ES per-weight diagonale covariantie update',
+        cands.length === 12 && upd.diagMin > 0 && upd.diagMax >= upd.diagMin,
+        `sigma=${upd.sigma.toFixed(3)} diag=[${upd.diagMin.toFixed(3)}..${upd.diagMax.toFixed(3)}]`);
+
+      const fused = ns.agBrains.fuseBestSectors([
+        { finished: true, finishMs: 12500, cpTimes: [4000, 8600], rawTransitions: [{ frame: 0, bits: 1 }, { frame: 3500, bits: 3 }, { frame: 6000, bits: 9 }] },
+        { finished: true, finishMs: 12400, cpTimes: [4300, 8200], rawTransitions: [{ frame: 0, bits: 1 }, { frame: 3900, bits: 9 }, { frame: 5500, bits: 3 }] },
+      ]);
+      check('Ghost-Fusion Sector-Stitcher bouwt time-warped sector-fusie + Theoretical Lap',
+        Boolean(fused && fused.theoreticalBestMs && fused.candidates.length >= 1),
+        `theo=${fused?.theoreticalBestMs}ms cands=${fused?.candidates?.length}`);
+    }
+
+    // 7. Gen 2+ Sci-Fi F1 Pit-Wall UI & 3D Overlay self-tests (indien aanwezig)
+    if (ns.ui && ns.ui.version >= 2) {
+      const panel = document.getElementById('ag-panel');
+      const tabs = document.querySelectorAll('#ag-panel .ag-tab');
+      const fpBtn = document.getElementById('ag-fairplay-toggle');
+      check('TAS Antigravity Command Deck DOM gemount met 4 overzichtelijke tabs (AI, TAS, Runs, Mods) & Fair-Play knop',
+        Boolean(panel && tabs.length === 4 && fpBtn && !document.querySelector('[data-tab="piano"]') && !document.querySelector('[data-tab="pitwall"]')),
+        `tabs=${tabs.length}`);
+      // Test alle 3 thema's zonder errors
+      let themeOk = true;
+      for (const th of ['neon', 'f1', 'carbon']) {
+        try { ns.ui.setTheme(th); } catch (_) { themeOk = false; }
+      }
+      ns.ui.setTheme('neon');
+      check('Alle 3 Command Deck thema\'s (Antigravity Neon, F1 Pit-Wall, Stealth Carbon) werken', themeOk);
+    }
+
+    // 8. Gen 3+ Race-Engineer & Smoother v2 self-tests (indien aanwezig)
+    if (ns.raceEngineer && ns.raceEngineer.version >= 3) {
+      const msg = ns.raceEngineer.analyzeGeneration({
+        generation: 10,
+        trackName: 'Summer 1',
+        bestEver: { finished: true, finishMs: 22450, wallHits: 2, cpTimes: [7100, 14800] },
+        wrMs: 21999,
+        mapElitesStats: { filledCells: 5, totalCells: 9, theoreticalBestMs: 22180 },
+        heatmapHotspots: [{ tStart: 7400, tEnd: 8100, lossMs: 142, speedDiff: 19 }],
+      });
+      check('Live AI Race-Engineer genereert F1 Pit-Wall coaching & grade',
+        Boolean(msg && ns.raceEngineer.getMessages().length >= 1 && ns.raceEngineer.getSummary().grade),
+        `grade=${ns.raceEngineer.getSummary().grade} msgs=${ns.raceEngineer.getMessages().length}`);
+
+      // Test 14: Live nnEngine Dual-Scale ES (Gen 5) integratie
+      const nnSess = ns.nnEngine.createSession();
+      const dualCands = ns.nnEngine.buildGeneration(nnSess, 24, false, true);
+      const fineCount = dualCands.filter((c) => c.scaleBand === 'fine').length;
+      const macroCount = dualCands.filter((c) => c.scaleBand === 'macro').length;
+      check('Live nnEngine gebruikt Gen 5 Dual-Scale ES (fine + macro antithetische paren)',
+        dualCands.length === 24 && fineCount >= 6 && macroCount >= 6,
+        `total=${dualCands.length} fine=${fineCount} macro=${macroCount}`);
+
+      // Test 15: Echte 3D WebGL DaBaby OBJ Model + Texture + Real MP3 Sound + Cross-Iframe Sync
+      const db = ns.dababyMod;
+      const assets = ns.dababyAssets;
+      const dbBtn = document.getElementById('ag-dababy-toggle');
+      let dbOk = false;
+      if (db && assets && dbBtn) {
+        db.setSfxEnabled(false);
+        ns.swarm3d.handleCommand({ action: 'syncDaBaby', payload: { enabled: true, style: 'gold', scale: 1.35, yOffset: 0.45, flip180: true, applyToAiBest: true, sfxEnabled: false } });
+        const parsed = db.parseObjToInterleaved(assets.objText, true);
+        dbOk = Boolean(
+          parsed && parsed.triangleCount === 624 &&
+          assets.texDataUrl.startsWith('data:image/jpeg;base64,') &&
+          assets.sfxDataUrl.startsWith('data:audio/mpeg;base64,') &&
+          db.state.enabled === true &&
+          db.state.style === 'gold' &&
+          db.state.scale === 1.35 &&
+          db.state.yOffset === 0.45 &&
+          db.state.flip180 === true &&
+          db.state.audioReady === true &&
+          dbBtn.classList.contains('on')
+        );
+        db.setEnabled(false);
+        db.setStyle('classic');
+        db.setScale(1.15);
+        db.setYOffset(0.35);
+        db.setFlip180(false);
+        db.setSfxEnabled(true);
+      }
+      check('Echte 3D WebGL DaBaby Mod werkt (624-tri OBJ + JPG texture + echte Less Gooo MP3 + iframe sync)',
+        dbOk,
+        `ver=${db?.version} tris=${db?.state?.triangleCount} audioReady=${db?.state?.audioReady}`);
+
+      // Test 16: Cross-Iframe Live G-Force Radar & Speed HUD werkt rechtstreeks op clock.getTelemetry().carState
+      const telObj = ns.clock.getTelemetry();
+      const t0 = performance.now();
+      telObj.updatedAt = t0;
+      telObj.speedKmh = 140;
+      telObj.carState = { position: { x: 0, y: 0, z: 0 }, quaternion: { x: 0, y: 0, z: 0, w: 1 }, speedKmh: 140, controls: { up: true, down: false, left: false, right: true } };
+      ns.ui.computeLiveGForceTopFrame();
+      await new Promise((r) => setTimeout(r, 40));
+      telObj.updatedAt = performance.now();
+      telObj.carState = { position: { x: 0.4, y: 0, z: 1.6 }, quaternion: { x: 0, y: 0, z: 0, w: 1 }, speedKmh: 168, controls: { up: true, down: true, left: false, right: true } };
+      ns.ui.computeLiveGForceTopFrame();
+      await new Promise((r) => setTimeout(r, 40));
+      telObj.updatedAt = performance.now();
+      telObj.carState = { position: { x: 1.4, y: 0, z: 3.6 }, quaternion: { x: 0, y: 0, z: 0, w: 1 }, speedKmh: 192, controls: { up: true, down: true, left: false, right: true } };
+      const gfOut = ns.ui.computeLiveGForceTopFrame();
+      check('Cross-Iframe Live G-Force Radar & Speed HUD berekent echte G-krachten + snelheid',
+        Boolean(gfOut && gfOut.speedKmh === 192 && (Math.abs(gfOut.latG) > 0.05 || Math.abs(gfOut.lonG) > 0.05) && gfOut.drift === true),
+        `kmh=${gfOut?.speedKmh} latG=${gfOut?.latG?.toFixed(2)} lonG=${gfOut?.lonG?.toFixed(2)} drift=${gfOut?.drift}`);
+    }
+
+    // =========================================================================
+    // MULTI-GENERATION REPRODUCIBLE BENCHMARKS (5 tracks x 3 fixed seeds)
+    // =========================================================================
+    function measureNoise(transitions) {
+      if (!transitions || transitions.length < 2) return 0;
+      let issues = 0;
+      const chans = [1, 2, 4, 8];
+      for (const bit of chans) {
+        let downAt = -1, prevEnd = -1;
+        for (const tr of transitions) {
+          const on = !!(tr.bits & bit);
+          if (on && downAt < 0) {
+            downAt = tr.frame;
+            if (prevEnd >= 0 && downAt - prevEnd <= 25) issues++;
+          } else if (!on && downAt >= 0) {
+            if (tr.frame - downAt < 30) issues++;
+            prevEnd = tr.frame;
+            downAt = -1;
+          }
+        }
+      }
+      return issues;
+    }
+
+    function runGen0Baseline(track, seed, evalBudget) {
+      // Gen 0: Originele OpenAI-ES (scalar sigma, geen Sep-CMA, geen MAP-Elites, geen Ghost-Fusion, geen 1000Hz polish)
+      const rng = bench.createRng(seed * 7919 + track.id.length * 131);
+      const W = 907;
+      const initW = new Float32Array(W);
+      const s1 = Math.sqrt(1 / 18) * 0.7, s2 = Math.sqrt(1 / 24) * 0.7, s3 = Math.sqrt(1 / 16) * 0.5;
+      for (let i = 0; i < 432; i++) initW[i] = rng.gaussian() * s1;
+      for (let i = 456; i < 840; i++) initW[i] = rng.gaussian() * s2;
+      for (let i = 856; i < 904; i++) initW[i] = rng.gaussian() * s3;
+      initW[904] = 0.65; initW[905] = 0; initW[906] = -0.65;
+
+      const mean = new Float32Array(initW);
+      let bestW = new Float32Array(initW);
+      let bestRun = null;
+      const m = new Float32Array(W), v = new Float32Array(W);
+      let adamStep = 0, sigma = 0.16, stagnation = 0;
+      const popSize = 24;
+      const gens = Math.max(1, Math.floor(evalBudget / popSize));
+
+      for (let g = 0; g < gens; g++) {
+        const cands = [{ w: new Float32Array(bestW), sign: 0, eps: null }, { w: new Float32Array(mean), sign: 0, eps: null }];
+        const anchor = stagnation >= 4 ? bestW : mean;
+        while (cands.length + 1 < popSize) {
+          const eps = new Float32Array(W), wp = new Float32Array(W), wn = new Float32Array(W);
+          for (let i = 0; i < W; i++) { const z = rng.gaussian(); eps[i] = z; wp[i] = anchor[i] + sigma * z; wn[i] = anchor[i] - sigma * z; }
+          cands.push({ w: wp, sign: 1, eps }, { w: wn, sign: -1, eps });
+        }
+        const fits = [];
+        let gBest = 0;
+        for (let i = 0; i < cands.length; i++) {
+          const r = bench.simulateTrack(track, 'nn', cands[i].w);
+          fits.push(r.fitness);
+          if (r.fitness > fits[gBest]) gBest = i;
+          if (!bestRun || r.fitness > bestRun.fitness) { bestRun = r; bestW = new Float32Array(cands[i].w); stagnation = 0; }
+        }
+        const esIdx = [];
+        for (let i = 0; i < cands.length; i++) if (cands[i].sign !== 0) esIdx.push(i);
+        esIdx.sort((a, b) => fits[a] - fits[b]);
+        const grad = new Float32Array(W);
+        const scale = 1 / Math.max(1, esIdx.length * Math.max(0.03, sigma));
+        for (let r = 0; r < esIdx.length; r++) {
+          const idx = esIdx[r];
+          const adv = esIdx.length > 1 ? (r / (esIdx.length - 1)) - 0.5 : 0;
+          const coeff = adv * cands[idx].sign * scale;
+          const eps = cands[idx].eps;
+          for (let p = 0; p < W; p++) grad[p] += coeff * eps[p];
+        }
+        adamStep++;
+        const bc1 = 1 - Math.pow(0.9, adamStep), bc2 = 1 - Math.pow(0.999, adamStep);
+        for (let p = 0; p < W; p++) {
+          const gg = grad[p] - 0.0004 * mean[p];
+          m[p] = 0.9 * m[p] + 0.1 * gg; v[p] = 0.999 * v[p] + 0.001 * gg * gg;
+          mean[p] = Math.max(-8, Math.min(8, mean[p] + 0.036 * ((m[p] / bc1) / (Math.sqrt(v[p] / bc2) + 1e-8))));
+        }
+        if (gBest !== 0) {
+          for (let p = 0; p < W; p++) mean[p] = mean[p] * 0.76 + bestW[p] * 0.24;
+          sigma = Math.max(0.035, sigma * 0.965);
+        } else {
+          stagnation++;
+          if (stagnation % 5 === 0) sigma = Math.min(0.34, sigma * 1.24);
+        }
+      }
+      const rawNoise = measureNoise(bestRun.rawTransitions);
+      return { bestRun, rawNoise, finalNoise: rawNoise };
+    }
+
+    function runBenchmarkForGen(gen) {
+      const t0 = performance.now();
+      const tracksOut = [];
+      let totalFin = 0, totalRuns = 0, sumFinMs = 0, sumComp = 0, sumRNoise = 0, sumFNoise = 0;
+      let genName = gen === 0 ? 'Gen 0 Baseline (OpenAI-ES Scalar Sigma)' : (ns.agBrains.getBenchmarkName ? ns.agBrains.getBenchmarkName(gen) : 'Gen ' + gen);
+
+      for (const track of bench.BENCH_TRACKS) {
+        let finCnt = 0, bestFin = Infinity, sumTrackFin = 0, sumProg = 0, sumWalls = 0, sumRN = 0, sumFN = 0;
+        for (const seed of bench.SEEDS) {
+          const res = gen === 0
+            ? runGen0Baseline(track, seed, budget)
+            : ns.agBrains.runBenchmarkGeneration(gen, track, seed, budget, bench);
+          const r = res.bestRun;
+          totalRuns++;
+          sumProg += r.finished ? 100 : r.progressPct;
+          sumWalls += r.wallHits;
+          sumRN += res.rawNoise; sumFN += res.finalNoise;
+          sumRNoise += res.rawNoise; sumFNoise += res.finalNoise;
+          if (r.finished) {
+            finCnt++; totalFin++;
+            sumTrackFin += r.finishMs; sumFinMs += r.finishMs;
+            if (r.finishMs < bestFin) bestFin = r.finishMs;
+            sumComp += 1000 + Math.max(0, (track.maxHorizonMs - r.finishMs) / 20);
+          } else {
+            sumComp += r.progressPct * 5 + r.maxCp * 40;
+          }
+        }
+        const nS = bench.SEEDS.length;
+        tracksOut.push({
+          trackId: track.id,
+          seedsTotal: nS,
+          finishedCount: finCnt,
+          bestFinishMs: finCnt > 0 ? bestFin : -1,
+          meanFinishMs: finCnt > 0 ? Math.round(sumTrackFin / finCnt) : -1,
+          meanProgressPct: Math.round((sumProg / nS) * 10) / 10,
+          meanWalls: Math.round((sumWalls / nS) * 10) / 10,
+          meanRawNoise: Math.round((sumRN / nS) * 10) / 10,
+          meanFinalNoise: Math.round((sumFN / nS) * 10) / 10,
+        });
+      }
+
+      return {
+        generation: gen,
+        name: genName,
+        timestampUtc: new Date().toISOString(),
+        budget,
+        seeds: bench.SEEDS,
+        totalRuns,
+        totalFinished: totalFin,
+        finishRatePct: Math.round((totalFin * 1000) / Math.max(1, totalRuns)) / 10,
+        meanFinishMs: totalFin > 0 ? Math.round(sumFinMs / totalFin) : -1,
+        compositeScore: Math.round((sumComp / Math.max(1, totalRuns)) * 10) / 10,
+        meanRawNoise: Math.round((sumRNoise / Math.max(1, totalRuns)) * 10) / 10,
+        meanFinalNoise: Math.round((sumFNoise / Math.max(1, totalRuns)) * 10) / 10,
+        elapsedMs: Math.round(performance.now() - t0),
+        tracks: tracksOut,
+      };
+    }
+
+    const benchmarks = [];
+    window.__agBenchOut = benchmarks;
+    if (mode === 'all' || mode === 'bench') {
+      if (reqGen >= 0) {
+        benchmarks.push(runBenchmarkForGen(reqGen));
+      } else {
+        const maxGen = ns.agBrains.maxBenchmarkGen || 0;
+        for (let g = 0; g <= maxGen; g++) benchmarks.push(runBenchmarkForGen(g));
+      }
+    }
+
+    } catch (fatalErr) {
+      check('Geen onverwachte fatal error in self-test runner', false, String(fatalErr && fatalErr.stack || fatalErr));
+    }
+
+    const payload = { passed, failed, tests, benchmarks: window.__agBenchOut || [] };
+    try {
+      await fetch('/api/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    } catch (err) {
+      log('Standalone mode (geen report-server): ' + err.message);
+    }
+  })();
+  </script>
+</body>
+</html>

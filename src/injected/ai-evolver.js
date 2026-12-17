@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const ns = window.__PolyTrackTAS;
+  const ns = window.__TASAntigravity;
   if (!ns || !ns.isTopFrame || ns.evolverInitialized) return;
 
   const { clock, core, orig, physicsPool, nnEngine } = ns;
@@ -100,6 +100,7 @@
   let runToken = 0;
   let nnSession = nnEngine ? nnEngine.createSession() : null;
   let nnDataset = nnEngine ? nnEngine.createDataset() : null;
+  let agMapElites = ns.agBrains ? ns.agBrains.createMapElites(3, 3) : null;
   let nnFinishedStagnation = 0;
   let hybridHandedOffToNn = false;
   let preEcoBackup = null;
@@ -120,7 +121,7 @@
     }
   }
 
-  const CHAMP_STORAGE_KEY = 'pt_ai_champions_v1';
+  const CHAMP_STORAGE_KEY = 'ag_ai_champions_v3';
 
   function loadSavedChampionsMap() {
     try {
@@ -158,7 +159,7 @@
     } catch (_) {}
   }
 
-  const NN_DATASET_STORAGE_KEY = 'pt_ai_nn_dataset_v1';
+  const NN_DATASET_STORAGE_KEY = 'ag_ai_nn_dataset_v3';
 
   function loadSavedDatasetsMap() {
     try {
@@ -2261,6 +2262,8 @@
     learner.steerVel = [];
     learner.throttleVel = [];
     learner.stepSigma = [];
+    if (agMapElites) agMapElites.clear();
+    state.mapElitesStats = agMapElites ? agMapElites.getStats() : null;
   }
 
   // =========================================================================
@@ -2305,14 +2308,19 @@
       const isNnMode = state.learningMode === 'nn-closed-loop' && Boolean(nnEngine && nnSession);
       let nnCandidates = null;
 
-      // Bouw de populatie voor deze generatie
+      // Bouw de populatie voor deze generatie (Gen 5 Dual-Scale ES actief zodra run finisht!)
       if (isNnMode) {
-        nnCandidates = nnEngine.buildGeneration(nnSession, config.populationSize, nnSession.pretrained);
+        nnCandidates = nnEngine.buildGeneration(
+          nnSession,
+          config.populationSize,
+          nnSession.pretrained,
+          Boolean(state.bestEver?.finished)
+        );
         state.population = nnCandidates.map((c) =>
           makeCandidate({
             genes: [],
             rawTransitions: null,
-            meta: { role: c.role },
+            meta: { role: c.role, scaleBand: c.scaleBand || 'macro' },
           })
         );
       } else if (state.learningMode === 'precision-1000hz' && state.bestEver && state.bestEver.rawTransitions) {
@@ -2408,7 +2416,19 @@
 
       const results = evalRes?.results || [];
       for (let i = 0; i < state.population.length; i++) {
-        if (results[i]) applyBotSummary(state.population[i], results[i]);
+        if (results[i]) {
+          applyBotSummary(state.population[i], results[i]);
+          if (agMapElites) {
+            agMapElites.insert(state.population[i], isNnMode && nnCandidates?.[i] ? nnCandidates[i].weights : null);
+          }
+        }
+      }
+      if (agMapElites && ns.agBrains) {
+        state.mapElitesStats = agMapElites.getStats();
+        const fused = ns.agBrains.fuseBestSectors(agMapElites.getAllElites());
+        if (fused?.candidates?.length > 0 && !learner.pendingSectorSpliceWarped) {
+          learner.pendingSectorSpliceWarped = fused.candidates[0].transitions;
+        }
       }
 
       // Registreer exacte WASM-baseline van Bot #0 op Gen 1 (voor exacte tijdwinst-meting!)

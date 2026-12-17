@@ -2,30 +2,33 @@
 <html lang="nl">
 <head>
   <meta charset="UTF-8">
-  <title>PolyTrack TAS Utility</title>
+  <title>TAS Antigravity — Command Deck</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <div class="header">
-    <div>
-      <span class="title">PolyTrack Utility</span>
-      <span class="badge">TAS v2</span>
+    <div class="brand">
+      <div class="logo">AG</div>
+      <div>
+        <div class="title">TAS ANTIGRAVITY</div>
+        <div class="sub">F1 Pit-Wall &amp; Next-Gen AI v3.0</div>
+      </div>
     </div>
-    <span class="dot" id="status-dot" title="Status"></span>
+    <span class="dot" id="status-dot" title="Verbindingsstatus"></span>
   </div>
 
-  <div class="card" id="live-card">
+  <div class="card">
     <div class="status-text" id="status-text">Controleren of PolyTrack open is...</div>
     <div class="stats" id="live-stats" style="display:none;">
       <div><span>FPS</span><strong id="st-fps">--</strong></div>
-      <div><span>Speed</span><strong id="st-speed">1.00x</strong></div>
-      <div><span>Frame</span><strong id="st-frame">0</strong></div>
+      <div><span>SPEED</span><strong id="st-speed">1.00x</strong></div>
+      <div><span>FRAME</span><strong id="st-frame">0</strong></div>
     </div>
   </div>
 
   <div class="controls" id="controls" style="display:none;">
-    <button class="btn btn-primary" id="btn-toggle-menu">Menu tonen / verbergen (F2)</button>
-    <button class="btn" id="btn-toggle-pause">Pauzeren / Hervatten (P)</button>
+    <button class="btn btn-primary" id="btn-toggle-menu">⚡ Command Deck Tonen / Verbergen (F2)</button>
+    <button class="btn" id="btn-toggle-pause">⏸ Pauzeren / Hervatten (P)</button>
     <div class="presets">
       <button class="preset" data-speed="0.25">0.25x</button>
       <button class="preset" data-speed="0.5">0.5x</button>
@@ -35,18 +38,18 @@
   </div>
 
   <div class="card" id="open-card" style="display:none;">
-    <button class="btn btn-primary" id="btn-open-game">Open PolyTrack</button>
+    <button class="btn btn-primary" id="btn-open-game">🚀 Open PolyTrack</button>
   </div>
 
   <div class="card">
     <div class="row">
-      <span class="label">Opgeslagen TAS-runs</span>
+      <span class="label">Opgeslagen TAS Antigravity Runs</span>
       <span class="muted" id="runs-count">0</span>
     </div>
     <div class="runs-list" id="runs-list"></div>
   </div>
 
-  <div class="footer">Alleen voor lokale TAS & oefening.</div>
+  <div class="footer">🛡 Fair-Play Upload-Blocker standaard AAN • Lokale TAS &amp; AI Lab</div>
   <script src="popup.js"></script>
 </body>
 </html>

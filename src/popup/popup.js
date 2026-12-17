@@ -13,7 +13,7 @@
 
   function sendToTab(action, value) {
     if (!activeTabId) return;
-    chrome.tabs.sendMessage(activeTabId, { __ptPopup: true, action, value }, () => {
+    chrome.tabs.sendMessage(activeTabId, { __agPopup: true, action, value }, () => {
       void chrome.runtime.lastError;
       refreshStatus();
     });
@@ -25,22 +25,20 @@
       if (!tab || !tab.id) return;
       activeTabId = tab.id;
 
-      chrome.tabs.sendMessage(tab.id, { __ptPopup: true, action: 'getStatus' }, (res) => {
+      chrome.tabs.sendMessage(tab.id, { __agPopup: true, action: 'getStatus' }, (res) => {
         if (chrome.runtime.lastError || !res || !res.active) {
           statusDot.classList.remove('online');
-          statusText.textContent = 'Geen actieve PolyTrack-tab gedetecteerd.';
+          statusText.textContent = 'Open een PolyTrack tab om TAS Antigravity te koppelen.';
           liveStats.style.display = 'none';
           controls.style.display = 'none';
-          openCard.style.display = 'flex';
+          openCard.style.display = 'block';
           return;
         }
-
         statusDot.classList.add('online');
-        statusText.textContent = res.paused ? 'Verbonden — Game gepauzeerd' : 'Verbonden met PolyTrack';
+        statusText.textContent = res.paused ? 'Verbonden — Gepauzeerd' : 'Verbonden met TAS Antigravity';
         liveStats.style.display = 'grid';
         controls.style.display = 'flex';
         openCard.style.display = 'none';
-
         document.getElementById('st-fps').textContent = res.fps ?? '--';
         document.getElementById('st-speed').textContent = `${Number(res.timeScale || 1).toFixed(2)}x`;
         document.getElementById('st-frame').textContent = res.frameCount ?? 0;
@@ -49,19 +47,15 @@
   }
 
   function loadStoredRuns() {
-    chrome.storage?.local?.get(['pt_tas_runs_v2'], (data) => {
-      const runs = Array.isArray(data?.pt_tas_runs_v2) ? data.pt_tas_runs_v2 : [];
+    chrome.storage?.local?.get(['ag_tas_runs_v3'], (data) => {
+      const runs = Array.isArray(data?.ag_tas_runs_v3) ? data.ag_tas_runs_v3 : [];
       runsCount.textContent = String(runs.length);
       if (runs.length === 0) {
         runsList.innerHTML = '<div class="muted">Nog geen runs opgeslagen.</div>';
         return;
       }
-      runsList.innerHTML = runs
-        .slice(0, 6)
-        .map(
-          (r) =>
-            `<div class="run-item"><span>${r.name}</span><span class="muted">${r.track || ''} (${(r.events || []).length})</span></div>`
-        )
+      runsList.innerHTML = runs.slice(0, 6)
+        .map((r) => `<div class="run-item"><span>${r.name}</span><span class="muted">${r.track || ''} (${(r.events || []).length})</span></div>`)
         .join('');
     });
   }

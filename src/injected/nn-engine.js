@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const ns = window.__PolyTrackTAS;
+  const ns = window.__TASAntigravity;
   if (!ns || !ns.isTopFrame || ns.nnEngineInitialized) return;
 
   // =========================================================================
@@ -254,7 +254,7 @@
     return session;
   }
 
-  function buildGeneration(session, popSize, hasPretrained = false) {
+  function buildGeneration(session, popSize, hasPretrained = false, isFinished = false) {
     const candidates = [];
     const sig = session.sigma;
 
@@ -317,14 +317,18 @@
       }
     }
 
-    // Overige bots: Antithetische (+ε / -ε) OpenAI-ES paren rondom session.mean!
-    const anchor = session.stagnation >= 4 && !hasPretrained ? session.bestWeights : session.mean;
+    // Overige bots: Gen 5 Dual-Scale Antithetische (+ε / -ε) OpenAI-ES paren!
+    // Zodra de run finisht: 50% fijne apex-paren (0.52*σ rond bestWeights) + 50% macro-paren (1.0*σ rond anchor)
+    const macroAnchor = session.stagnation >= 4 && !hasPretrained ? session.bestWeights : session.mean;
+    let pairIdx = 0;
     while (candidates.length + 1 < popSize) {
       const eps = new Float32Array(TOTAL_WEIGHTS);
       const wPos = new Float32Array(TOTAL_WEIGHTS);
       const wNeg = new Float32Array(TOTAL_WEIGHTS);
-      // Mix van normale schaal en iets grotere exploratie bij stagnatie
-      const localSig = session.stagnation >= 6 && Math.random() < 0.3 ? sig * 1.65 : sig;
+      const isFinePair = isFinished && (pairIdx % 2 === 1);
+      const anchor = isFinePair ? session.bestWeights : macroAnchor;
+      const baseSig = isFinePair ? sig * 0.52 : sig;
+      const localSig = !isFinePair && session.stagnation >= 6 && Math.random() < 0.3 ? baseSig * 1.65 : baseSig;
       for (let i = 0; i < TOTAL_WEIGHTS; i++) {
         const z = randn();
         eps[i] = z;
@@ -337,6 +341,7 @@
         sign: 1,
         eps,
         sigmaUsed: localSig,
+        scaleBand: isFinePair ? 'fine' : 'macro',
       });
       candidates.push({
         weights: wNeg,
@@ -344,7 +349,9 @@
         sign: -1,
         eps,
         sigmaUsed: localSig,
+        scaleBand: isFinePair ? 'fine' : 'macro',
       });
+      pairIdx++;
     }
 
     while (candidates.length < popSize) {

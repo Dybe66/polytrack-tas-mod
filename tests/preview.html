@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <title>TAS Antigravity v3.0 — Live Command Deck Preview</title>
+  <style>
+    html, body {
+      margin: 0; width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 25% 30%, #101c34, #050811 72%);
+      color: #e2e8f0; font-family: "Segoe UI", system-ui, sans-serif;
+    }
+    #bg-stage {
+      position: fixed; inset: 0; width: 100vw; height: 100vh;
+    }
+    .preview-banner {
+      position: fixed; left: 16px; top: 14px; z-index: 100;
+      padding: 8px 13px; border-radius: 10px;
+      background: rgba(7, 11, 20, 0.82); border: 1px solid rgba(0, 240, 255, 0.28);
+      font-size: 11.5px; color: #94a3b8; max-width: 420px;
+    }
+    .preview-banner strong { color: #00f0ff; }
+  </style>
+</head>
+<body>
+  <canvas id="bg-stage"></canvas>
+  <div class="preview-banner">
+    <strong>TAS Antigravity v3.0 — Live Menu &amp; DaBaby Car Preview</strong><br>
+    <strong>🚗 Bestuur de DaBaby Auto:</strong> <code>WASD</code> / Pijltjes = rijden &amp; driften • <code>Space</code> = Turbo ("LESS GOOO!") • <code>H</code> = 808 Horn.<br>
+    In PolyTrack: <code>chrome://extensions</code> → <em>Ontwikkelaarsmodus</em> → <em>Uitgepakte extensie laden</em> → <code>Documents\PolyTrack Antigravity TAS</code>.
+  </div>
+
+  <!-- Laad de ECHTE TAS Antigravity extensie-modules -->
+  <script src="/src/injected/clock-engine.js"></script>
+  <script src="/src/injected/dababy-assets.js"></script>
+  <script src="/src/injected/dababy-car.js"></script>
+  <script src="/src/injected/swarm-3d.js"></script>
+  <script src="/src/injected/physics-pool.js"></script>
+  <script src="/src/injected/tas-core.js"></script>
+  <script src="/src/injected/nn-engine.js"></script>
+  <script src="/src/injected/ag-ai-brains.js"></script>
+  <script src="/src/injected/ag-race-engineer.js"></script>
+  <script src="/src/injected/ai-evolver.js"></script>
+  <script src="/src/injected/ui-styles.js"></script>
+  <script src="/src/injected/ui-overlay.js"></script>
+
+  <script>
+  (function () {
+    // Animeer een strakke PolyTrack-stijl achtergrondgrid zodat de glassmorphism & HUDs echt tot leven komen
+    const c = document.getElementById('bg-stage');
+    const ctx = c.getContext('2d');
+    function resize() { c.width = window.innerWidth; c.height = window.innerHeight; }
+    resize();
+    window.addEventListener('resize', resize);
+
+    let phase = 0;
+    function drawBg() {
+      requestAnimationFrame(drawBg);
+      phase += 0.015;
+      const w = c.width, h = c.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Horizon perspectief-grid (Sci-Fi Antigravity baan)
+      const horizon = h * 0.44;
+      ctx.strokeStyle = 'rgba(0, 240, 255, 0.11)';
+      ctx.lineWidth = 1;
+      for (let i = -10; i <= 10; i++) {
+        ctx.beginPath();
+        ctx.moveTo(w * 0.35 + i * 28, horizon);
+        ctx.lineTo(w * 0.35 + i * 180, h);
+        ctx.stroke();
+      }
+      for (let r = 0; r < 14; r++) {
+        const t = ((r + (phase * 1.4) % 1) / 14);
+        const y = horizon + Math.pow(t, 2.2) * (h - horizon);
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      // Echte WebGL 3D DaBaby Convertible draait op #ag-dababy-webgl-canvas!
+      const ns = window.__TASAntigravity;
+      const dababyOn = Boolean(ns?.dababyMod?.state?.enabled);
+      if (dababyOn) {
+        phase += Math.abs(ns.dababyMod.state.playable.speed || 0) * 0.008;
+      } else if (ns?.swarm3d?.state?.liveGForce) {
+        ns.swarm3d.state.liveGForce.speedKmh = Math.round(188 + Math.sin(phase * 1.3) * 42);
+        ns.swarm3d.state.liveGForce.latG = Math.sin(phase * 1.7) * 1.65;
+        ns.swarm3d.state.liveGForce.lonG = Math.cos(phase * 1.1) * 1.1;
+        ns.swarm3d.state.liveGForce.drift = Math.abs(Math.sin(phase * 1.7)) > 0.82;
+      }
+    }
+    drawBg();
+
+    // Vul de preview met realistische MAP-Elites, Piano-Roll & Race-Engineer demo-data
+    setTimeout(() => {
+      const ns = window.__TASAntigravity;
+      if (!ns) return;
+      const me = ns.ui?.getLiveMapElites?.();
+      if (me) {
+        me.insert({ finished: true, finishMs: 22312, fitness: 12000000, driftRatio: 0.08, steerDensity: 0.15, cpTimes: [7140, 14920], rawTransitions: [{ frame: 0, bits: 1 }, { frame: 1450, bits: 3 }, { frame: 2300, bits: 1 }] });
+        me.insert({ finished: true, finishMs: 22084, fitness: 12025000, driftRatio: 0.42, steerDensity: 0.48, cpTimes: [7020, 14790], rawTransitions: [{ frame: 0, bits: 1 }, { frame: 1400, bits: 7 }, { frame: 1620, bits: 3 }] });
+        me.insert({ finished: true, finishMs: 21968, fitness: 12040000, driftRatio: 0.78, steerDensity: 0.62, cpTimes: [7080, 14610], rawTransitions: [{ frame: 0, bits: 1 }, { frame: 1380, bits: 7 }, { frame: 1590, bits: 1 }] });
+        me.insert({ finished: true, finishMs: 22490, fitness: 11980000, driftRatio: 0.14, steerDensity: 0.82, cpTimes: [7210, 15020], rawTransitions: [{ frame: 0, bits: 1 }] });
+        me.insert({ finished: true, finishMs: 22195, fitness: 12010000, driftRatio: 0.50, steerDensity: 0.20, cpTimes: [7050, 14880], rawTransitions: [{ frame: 0, bits: 1 }] });
+      }
+      ns.core?.importUniversalTas?.('0,w\n1200,wd\n1750,w\n2600,wsd\n2820,wd\n3400,w\n4500,wa\n5400,w\n6800,wsa\n7050,wa\n7900,w\n9200,wd\n10400,w\n');
+      ns.evolver.state.trackName = 'Summer 1 (Preview)';
+      ns.evolver.state.generation = 18;
+      ns.evolver.state.botsPerSec = 142;
+      ns.evolver.state.bestEver = { finished: true, finishMs: 21968, maxCp: 2, wallHits: 0, cpTimes: [7080, 14610], rawTransitions: ns.core.state.lastImportTransitionsMs || [] };
+      ns.evolver.state.leaderboard.topEntries = [
+        { id: 1, nickname: 'WR #1 Ghost', frames: 21999 },
+        { id: 2, nickname: 'ApexPro', frames: 22140 },
+        { id: 3, nickname: 'DriftKing', frames: 22295 },
+      ];
+      ns.raceEngineer?.push?.('ARCHIVE', 'MAP-Elites vulde 5/9 rijstijl-niches • Theoretische ronde: 21.840s (-128ms mogelijk!)', 'plasma');
+      ns.raceEngineer?.push?.('SECTOR', 'Hotspot @ 6.8s (+84ms) — korte W+S brake-drift levert +16 km/h exit.', 'warn');
+      ns.raceEngineer?.push?.('WR!', '🔥 NIEUW WERELDRECORD NIVEAU op Summer 1: 21.968s (-31ms vs #1)!', 'good');
+      // Zet het echte 3D WebGL DaBaby Model direct klaar in de live preview
+      if (ns.dababyMod) {
+        const prevSfx = ns.dababyMod.state.sfxEnabled;
+        ns.dababyMod.setSfxEnabled(false);
+        ns.dababyMod.setEnabled(true);
+        ns.dababyMod.setSfxEnabled(prevSfx);
+      }
+      ns.evolver.updateConfigLive({});
+    }, 350);
+  })();
+  </script>
+</body>
+</html>

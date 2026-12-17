@@ -1,0 +1,76 @@
+{
+    "generation":  5,
+    "name":  "Gen 5 (Antigravity Dual-Scale Hyper-Champion: Dual-Scale ES + MAP-Elites + Ghost-Fusion + Corner-Block WR-Hunter + \u003c=0ms Smoother)",
+    "timestampUtc":  "2026-12-17T21:31:46.659Z",
+    "budget":  480,
+    "seeds":  [
+                  42,
+                  1337,
+                  2026
+              ],
+    "totalRuns":  15,
+    "totalFinished":  15,
+    "finishRatePct":  100,
+    "meanFinishMs":  13498,
+    "compositeScore":  1505.1,
+    "meanRawNoise":  102.8,
+    "meanFinalNoise":  102.5,
+    "elapsedMs":  63314,
+    "tracks":  [
+                   {
+                       "trackId":  "summer_sprint",
+                       "seedsTotal":  3,
+                       "finishedCount":  3,
+                       "bestFinishMs":  11264,
+                       "meanFinishMs":  11309,
+                       "meanProgressPct":  100,
+                       "meanWalls":  0,
+                       "meanRawNoise":  198.7,
+                       "meanFinalNoise":  198.7
+                   },
+                   {
+                       "trackId":  "apex_chicanes",
+                       "seedsTotal":  3,
+                       "finishedCount":  3,
+                       "bestFinishMs":  13012,
+                       "meanFinishMs":  13351,
+                       "meanProgressPct":  100,
+                       "meanWalls":  66,
+                       "meanRawNoise":  46.3,
+                       "meanFinalNoise":  45.7
+                   },
+                   {
+                       "trackId":  "hairpin_drift",
+                       "seedsTotal":  3,
+                       "finishedCount":  3,
+                       "bestFinishMs":  12896,
+                       "meanFinishMs":  13211,
+                       "meanProgressPct":  100,
+                       "meanWalls":  21.7,
+                       "meanRawNoise":  87.3,
+                       "meanFinalNoise":  87.3
+                   },
+                   {
+                       "trackId":  "skyline_ramp",
+                       "seedsTotal":  3,
+                       "finishedCount":  3,
+                       "bestFinishMs":  10112,
+                       "meanFinishMs":  10219,
+                       "meanProgressPct":  100,
+                       "meanWalls":  0,
+                       "meanRawNoise":  88.3,
+                       "meanFinalNoise":  88
+                   },
+                   {
+                       "trackId":  "mount_endurance",
+                       "seedsTotal":  3,
+                       "finishedCount":  3,
+                       "bestFinishMs":  18756,
+                       "meanFinishMs":  19403,
+                       "meanProgressPct":  100,
+                       "meanWalls":  61.3,
+                       "meanRawNoise":  93.3,
+                       "meanFinalNoise":  93
+                   }
+               ]
+}

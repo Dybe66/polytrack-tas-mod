@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "PolyTrack TAS & Utility Mod Menu",
-  "version": "2.2.0",
-  "description": "Uitgebreid client-side TAS & utility mod menu voor PolyTrack met slow-motion, frame-advance, 1-Map Multi-Car WASM AI + 3D Swarm, Auto-Respawn, TAS Timeline Editor, Run Manager en lokale Split Timer.",
+  "name": "TAS Antigravity — PolyTrack Next-Gen AI & 3D Mod Menu",
+  "version": "2.3.0",
+  "description": "Standalone Sci-Fi / F1 Pit-Wall Command Deck voor PolyTrack met Next-Gen 1000Hz WASM AI (Hyper-NN, Sep-CMA-ES, MAP-Elites, Ghost-Fusion, Auto-WR Jager), Live AI Race-Engineer, 3D Racing Line & Brake-Point Overlays, 1000Hz Piano-Roll Editor, Lossless Smoother v2 en Fair-Play Upload-Blocker.",
   "permissions": [
     "storage",
     "activeTab"
@@ -19,7 +19,7 @@
   },
   "action": {
     "default_popup": "src/popup/popup.html",
-    "default_title": "PolyTrack TAS & Utility",
+    "default_title": "TAS Antigravity — Command Deck",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
@@ -35,10 +35,14 @@
       ],
       "js": [
         "src/injected/clock-engine.js",
+        "src/injected/dababy-assets.js",
+        "src/injected/dababy-car.js",
         "src/injected/swarm-3d.js",
         "src/injected/physics-pool.js",
         "src/injected/tas-core.js",
         "src/injected/nn-engine.js",
+        "src/injected/ag-ai-brains.js",
+        "src/injected/ag-race-engineer.js",
         "src/injected/ai-evolver.js",
         "src/injected/ui-styles.js",
         "src/injected/ui-overlay.js"
@@ -59,6 +63,18 @@
       "run_at": "document_start",
       "all_frames": false,
       "world": "ISOLATED"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "assets/*"
+      ],
+      "matches": [
+        "https://polytrack-game.com/*",
+        "https://www.polytrack-game.com/*",
+        "https://*.kodub.com/*"
+      ]
     }
   ]
 }

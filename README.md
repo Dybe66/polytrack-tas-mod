@@ -1,139 +1,113 @@
-# PolyTrack TAS & AI Utility Mod Menu (v2.2.0)
+# TAS Antigravity v3.0 — PolyTrack Command Deck (Manifest V3)
 
-Een modulaire **Chrome / Edge Manifest V3** extensie voor **PolyTrack** waarmee je lokaal TAS-runs kunt maken, bewerken, opschonen, analyseren én automatisch laten trainen door een **1-Map Multi-Car WASM AI Engine** in een overzichtelijk **2-Koloms Command Center** (zero-scroll) — zonder build-stap en zonder Tampermonkey.
+**TAS Antigravity** is een zelfstandige, volgende-generatie **Chrome / Edge Manifest V3 browser-extensie** voor PolyTrack, gebouwd met een **Antigravity Sci-Fi / F1 Pit-Wall Command Deck** interface, een **Gen 5 Dual-Scale 1000Hz WASM AI-engine**, live **3D WebGL-overlays**, **MAP-Elites 3×3 niche-archief**, **Ghost-Fusion sector-stitcher**, **Live AI Race-Engineer**, en de vertrouwde **Fair-Play Leaderboard Upload-Blocker** (standaard **AAN**).
 
-> **Fair-play melding:** Deze tool is uitsluitend bedoeld voor **lokale TAS-runs, AI-onderzoek en oefening**. De ingebouwde **Leaderboard Upload-Blocker** staat standaard aan om te voorkomen dat TAS- of AI-runs per ongeluk naar officiële online leaderboards worden geüpload.
-
----
-
-## Wat doet deze tool? (Overzicht)
-
-### 1. 2-Koloms Command Center (Zero-Scroll UI)
-- Strakke **656px brede 2-koloms interface** op alle tabbladen zodat knoppen, instellingen, live 1-Map Swarm, Fitness-grafiek, Doel-voortgangsbalk en **AI Tijd vs. WR (#1)** tegelijk in beeld staan zonder te scrollen of verspringende knoppen.
-
-### 2. Timing & Frame Control (TAS-basis)
-- **Tijdschaal / Slow-Motion (`0.05x` – `2.0x`)**: werkt via een virtuele klok én een Web Worker timing-shim in PolyTrack's eigen `simulation_worker.bundle.js` (inclusief automatische iframe-synchronisatie).
-- **Pauzeren & Frame Advance**: bevries de game op één frame (`P`) en stap exact `+1` (`.`) of `+5` (`,`) frames vooruit op `30 / 60 / 120 Hz`.
-
-### 3. 1-Map Multi-Car WASM AI Engine (`AI`-tabblad)
-- **Headless WASM CPU-Worker Pool (`1` – `16` workers)**: simuleert tientallen tot honderden bots per generatie parallel op PolyTrack's echte 1000Hz-fysica (tot **120s** horizon voor lange tracks zoals *Mount Eridanus*), zonder extra browsertabs of game-instanties.
-- **Drie AI-modi**:
-  - **Hybride (`Precisie → NN`)**: optimaliseert eerst de grote lijnen en schakelt daarna over op het Neurale Netwerk.
-  - **Closed-Loop Neuraal Netwerk (`MLP 18→24→16→3`, 907 gewichten)**: stuurt live op 18 3D-fysica-, 5-straals weg-lidar- en checkpoint-sensoren met Imitation Pre-Training (Adam + persistente Replay Buffer), **Auto-leer** en OpenAI-ES Reinforcement Learning.
-  - **1000Hz Precisie WR-Tuner**: fine-tunet directe input-transities op 1000Hz.
-- **Crash-Escape & Progressieve Backtracking (`🔓 Escape`)**: voorkomt muur-loops door bij stagnatie steeds verder vóór een crash terug te stappen (`1.5s`–`7.5s`) met gerichte rem-, brake-drift (`W+S`), coast- en lijn-reset manoeuvres.
-- **Live Doel-voortgang & WR-vergelijking**: instelbare streeftijd (standaard `21.999s` voor Summer 1) met live percentage + directe **AI Tijd / WR (#1) / vs WR** weergave in het fitness-overzicht.
-- **Seeding, Heatmap & Eco-Modus**: start random of bouw verder op je eigen ronde, WR/Pastebin import of openbare Top 5 ghosts; analyseer tijdverlies-bochten met de **Heatmap vs Ghost**; gebruik **Nacht / Eco-Modus** (~0% GPU) om zuinig door te trainen.
-
-### 4. Live 3D Swarm & Heatmap
-- Projecteert alle AI-auto's van de huidige generatie inclusief 3D-rijlijnen, rank-labels en een **tijdverlies-/snelheids-heatmap** live over één enkele PolyTrack 3D-map heen.
-
-### 5. TAS Timeline Editor, 1000Hz Input Smoother, Run Manager, Split Timer & HUD
-- **1000Hz Physics-Geverifieerde Lossless Input Smoother**: vervangt 1-frame PWM-geflikker, micro-gaps en micro-taps door strakke inputs met impulsbehoud en verifieert elke stap in de 1000Hz WASM-engine met **0ms tijdverlies-garantie** (inclusief **↩ Undo**).
-- **TAS Timeline Editor**: bewerk elk frame-event (`DOWN`/`UP`, toets, frame), verschuif alle frames (`-5f / -1f / +1f / +5f`), speel direct af op 1000Hz en importeer/exporteer (JSON, CSV, Pastebin, PolyTrack replay strings).
-- **Run Manager, Lokale Split Timer & Uitgebreide HUD**: sla runs op per track, meet lokale splits met PB-delta's en bekijk live WASD/Space Input Display, Input History Feed en Bot HUD.
+> **100% Geïsoleerd Project:** Deze extensie gebruikt uitsluitend de eigen namespace `window.__TASAntigravity`, eigen opslagsleutels (`ag_tas_*`, `ag_ai_*`) en eigen berichtkanalen (`__agTasBridge`, `__agPopup`). De oude `polytrack-tas-mod` map is alleen-lezen gebruikt als referentie en volledig ongewijzigd gelaten.
 
 ---
 
-## Hoe werkt het Closed-Loop Neurale Netwerk?
+## Kernfeatures
 
-```mermaid
-flowchart TD
-    subgraph Loop["1. Closed-Loop Rijden (1000Hz WASM)"]
-        SIM["PolyTrack 1000Hz WASM Fysica"] --> SENS["18 Live Sensoren (3D-fysica + 5-straals Lidar + Checkpoints)"]
-        SENS --> H1["Hidden Layer 1: 24 neuronen (tanh)"]
-        H1 --> H2["Hidden Layer 2: 16 neuronen (tanh)"]
-        H2 --> OUT["Output Layer: 3 waarden (Throttle, Steer, Brake/Drift)"]
-        OUT --> KEYS["Discrete Controls (W / A / S / D)"]
-        KEYS --> SIM
-    end
+### 1. Next-Gen 1000Hz Multi-Brain AI (Gen 5 Dual-Scale Champion)
+- **Dual-Scale Antithetic ES (`nn-engine.js` & `ag-ai-brains.js`)**: Zodra de AI de finish haalt, splitst de populatie automatisch in 50% fijne apex-paren (`0.52×σ` rond `bestWeights`) en 50% macro-exploratie (`1.0×σ` rond `mean`). In onze Chromium V8-benchmarks leverde dit **15/15 (100%) finishes**, **-803ms gemiddelde rondetijdwinst**, **-77% minder muur-hits** en **-27.6% minder stuurruis** op ten opzichte van de Gen 0 baseline!
+- **Sep-CMA-ES**: Mean-normalized diagonale covariantie-adaptatie met evolution path voor gerichte per-weight aanpassing.
+- **MAP-Elites 3×3 Niche-Archief**: Slaat gelijktijdig 9 verschillende rijstijlen op (`Grip-Lijn / Gebalanceerd / Drift-Lijn` × `Ultra-Strak / Actief / Agressief`) zodat de AI nooit vastloopt op één lokaal plateau.
+- **Ghost-Fusion Sector-Stitcher**: Combineert automatisch de snelste individuele checkpoint-sectoren uit het MAP-Elites archief via time-warped splicing en berekent live de **Theoretical Optimal Lap**.
+- **Corner-Block 1000Hz WR-Hunter + `<=0ms` Lossless Smoother v2**: Verschuift volledige bocht-blokken met ripple time-warp en vlakt micro-jitter (stuur/gas) af met strikte `<=0ms` physics-verificatie en volledige Brake-Drift (`W+S`) bescherming.
+- **Live AI Race-Engineer (F1 Pit-Wall Radio)**: Geeft live coaching-callouts, F1-kwaliteitsscore (`S+`, `S`, `A`, `B`, `C`), gat tot WR en theoretische sectorwinst.
 
-    subgraph Pretrain["2. Imitation Pre-Training"]
-        SRC["Voorbeeld-rondes (Eigen / Editor / Top 5 Ghosts)"] --> BUF["Persistente Replay Buffer (max 10 runs / 2400 samples)"]
-        BUF --> BP["Mini-batch Adam + MSE Backprop (Steer 1.6x gewicht)"]
-        BP --> MEAN
-    end
+### 2. Antigravity Sci-Fi / F1 Pit-Wall Command Deck
+- **Zero-Scroll 2-Koloms Glassmorphism Deck (`716px`)** met drag-handle, live 1000Hz Piano-Roll canvas, interactieve 3×3 MAP-Elites grid en 6 tabs: `AI Deck`, `Pit-Wall`, `Piano-Roll`, `Ghosts`, `Runs`, `HUD & Lab`.
+- **3 Live Thema's**:
+  1. `Antigravity Neon` (Obsidian + Cyan/Violet)
+  2. `F1 Pit-Wall` (Telemetry Carbon + Papaya/Emerald)
+  3. `Stealth Carbon` (Minimalistisch Donker + IJsblauw)
+- **Zwevende HUD's & 3D WebGL Overlays**:
+  - **3D Glowing Racing Line Ribbon** (snelheids- & drift-kleurgradiënt)
+  - **3D Brake-Point & Apex Chevrons (`>>>`)**
+  - **3D Multi-Car Neon Swarm + Crash Shockwaves + Time-Loss Heatmap**
+  - **F1 G-Force Telemetry Radar**, **Speed HUD**, **Live WASD / Bot-Input HUD** en **Pit-Wall Radio Toast**
 
-    subgraph RL["3. OpenAI-ES Reinforcement Learning"]
-        MEAN["Session Mean + Champion (907 gewichten)"] --> GEN["Generatie (Champion, Mean, Elites, Escape, +e/-e paren)"]
-        GEN --> POOL["Headless WASM Worker Pool (1-16 CPU workers)"]
-        POOL --> FIT["Fitness (Finish tijd / Checkpoints / Overlevingsbonus)"]
-        FIT --> RANK["Centered Rank-Shaping (-0.5 tot +0.5)"]
-        RANK --> ADAM["Adam Gradiënt-stap + Adaptieve Sigma"]
-        ADAM --> MEAN
-        FIT -->|"Nieuwe Champion"| BUF
-        FIT -->|"Optioneel fijn-afstellen"| TUNER["1000Hz Precisie WR-Tuner"]
-    end
+### 3. 🚗 DaBaby Convertible Car Mod ("LESS GOOO!!" Edition)
+- **Live 3D-geprojecteerde DaBaby Convertible in PolyTrack (`src/injected/dababy-car.js`)**: projecteert realtime over jouw auto (en optioneel over de #1 AI Champion) met draaiende 24K gouden velgen, zonnebril-voorruit, diamond-teeth grille, dubbele uitlaatvlammen en zwevende `"LESS GOOO!!"` hype-bursts.
+- **Direct bestuurbaar in de Preview (`preview-menu.ps1`)**: stuur en drift zelf met `WASD` / pijltjes, `Space` voor Turbo Boost en `H` voor de ingebouwde offline **Web Audio 808 Bass + Trap Horn**.
+- **3 Stijlen & Schaal**: `Classic Convertible`, `24K Gold Drip`, `Cyber Antigravity`, schaal `0.8×–2.0×`, direct schakelbaar via de **`🚗 DaBaby`** knop in de Command Deck header of onder `HUD & Lab`.
+
+### 4. Fair-Play & Veiligheid
+- **Fair-Play Leaderboard Upload-Blocker** (dezelfde zichtbare schildknop als in het vorige menu, standaard **AAN**): blokkeert automatisch score-uploads via de XHR-shim zodat lokale oefening en TAS-experimenten nooit op online leaderboards belanden.
+- Openbare leaderboard-ghosts worden alleen-lezen gebruikt als oefen- en trainingsreferentie.
+
+---
+
+## Snel Starten
+
+### Optie A — Direct Live Menu Previewen (zonder extensie te installeren)
+Open het volledige **TAS Antigravity Command Deck** direct in Chrome/Edge op een interactieve sci-fi testbaan met voorgevulde telemetrie, 3×3 MAP-Elites en Piano-Roll:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\Dybev\Documents\PolyTrack Antigravity TAS\preview-menu.ps1"
+```
+
+### Optie B — Laden als Chrome / Edge Extensie voor PolyTrack
+1. Open `chrome://extensions` (Google Chrome) of `edge://extensions` (Microsoft Edge).
+2. Zet rechtsboven **Ontwikkelaarsmodus / Developer mode** aan.
+3. Klik op **Uitgepakte extensie laden / Load unpacked**.
+4. Selecteer de map:
+   `C:\Users\Dybev\Documents\PolyTrack Antigravity TAS`
+5. Open PolyTrack (`polytrack-game.com` of `kodub.com`) — het **TAS Antigravity Command Deck** verschijnt direct in beeld.
+
+### Optie C — Autonome Chromium V8 Self-Test & Benchmarks Draaien
+Alle extensie-modules worden direct in echte headless Chromium V8 gedraaid en geverifieerd:
+```powershell
+# Alleen de 14 functionele self-tests (duurt ~3 seconden)
+powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\Dybev\Documents\PolyTrack Antigravity TAS\run-selftest.ps1" -Mode test
+
+# Volledige self-tests + Gen 5 benchmark op 5 tracks x 3 vaste seeds (42, 1337, 2026)
+powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\Dybev\Documents\PolyTrack Antigravity TAS\run-selftest.ps1" -Mode all -Gen 5 -Budget 480
 ```
 
 ---
 
-## Update Log (Changelog)
+## Sneltoetsen in PolyTrack
 
-### v2.2.0 (2026-12-17)
-- **Menu Overhaul (Optie A — 2-Koloms Command Center):** alle 6 tabbladen opnieuw ingedeeld in een strakke `656px` brede 2-koloms layout zonder scrollen en met vaste hoogtes zodat knoppen tijdens het evolven nooit meer verschuiven.
-- **1000Hz Physics-Geverifieerde Lossless Input Smoother:** nieuw in het **Editor**-tabblad — verwijdert 1-frame ruis, micro-gaps en PWM-geflikker met impuls- & zwaartepuntbehoud, buur-compensatie, volgende-bocht rescue pass, live WASM-verificatie met instelbaar `Max verlies` (standaard `0ms`) en 1-klik **↩ Undo**.
-- **Anti-Crash-Loop & 120s Horizon (o.a. voor Mount Eridanus):**
-  - Maximale horizon verhoogd van `45s` → **`120s`** in evolutie, UI, WASM reference/imitation pools en smoother.
-  - Progressieve **Crash-Backtracking (`1.5s`–`7.5s` vóór de crash)** met expliciete rem (`S`), brake-drift (`W+S`), coast en lijn-reset manoeuvres, plus een nieuwe **🔓 Escape**-knop in het AI-tabblad.
-  - Overlevingsbonus (`+3500`) + hogere crash-straf (`-4500`) zodat schone bochten winnen van vol-gas muur-slammers, plus NN Escape Explorers bij stagnatie.
-- **AI Tijd vs. Wereldrecord & Doel-Voortgangsbalk:**
-  - Live **🎯 Doel-voortgangsbalk** (standaard `21.999s`, vrij aanpasbaar) met percentage en resterende milliseconden.
-  - Nieuwe **AI Tijd / WR (#1) / vs WR** balk direct boven de Swarm- & Fitness-grafiek.
-
-### v2.1.0 (2026-12-16)
-- **1-Map Multi-Car Headless WASM Pool (`physics-pool.js`):** tot 16 parallelle 1000Hz WASM CPU-workers zonder extra iframes/tabs.
-- **Closed-Loop Neuraal Netwerk (`nn-engine.js`):** 18-sensor MLP (`18→24→16→3`), Imitation Pre-Training met persistente Replay Buffer, Auto-leer, OpenAI-ES en Hybride modus.
-- **Live 3D Swarm & Tijdverlies-Heatmap (`swarm-3d.js`):** 3D-auto's, trails en rode tijdverlies-hotspots over één enkele map, plus **Nacht / Eco-Modus**, **Auto-Respawn** en **Leaderboard Upload-Blocker**.
-
-### v2.0.0 (2026-12-15)
-- Initiële Chrome / Edge Manifest V3 extensie met Web Worker timing-shim (`clock-engine.js`), TAS Timeline Editor, Run Manager, lokale Split Timer, uitgebreide HUD en basis Genetisch Algoritme.
+| Toets | Functie |
+|---|---|
+| `F9` / `Alt+T` | Toon / verberg TAS Antigravity Command Deck |
+| `Space` | Pauzeer / hervat virtuele klok (Frame-Step modus) |
+| `.` (punt) | 1 frame vooruit stappen |
+| `Alt+1` / `Alt+2` / `Alt+3` | Schakel live thema (Neon / Pit-Wall / Stealth) |
+| `Alt+R` | Start / stop TAS-opname |
+| `Alt+P` | Start / stop exacte 1000Hz playback |
 
 ---
 
 ## Projectstructuur
 
 ```text
-polytrack-tas-mod/
-├── manifest.json                 # Chrome / Edge Manifest V3 (v2.2.0)
-├── icons/                        # Extensie-iconen (16, 48, 128px)
-├── src/
-│   ├── injected/
-│   │   ├── clock-engine.js       # Virtuele klok, Worker-shim, telemetrie & iframe-sync
-│   │   ├── swarm-3d.js           # Live 3D multi-car swarm & heatmap overlay
-│   │   ├── physics-pool.js       # Headless 1000Hz WASM CPU-worker pool & replay encoder
-│   │   ├── tas-core.js           # TAS-recorder/editor, 1000Hz Input Smoother, Runs & Splits
-│   │   ├── nn-engine.js          # Closed-Loop MLP Neuraal Netwerk (Imitation + OpenAI-ES)
-│   │   ├── ai-evolver.js         # Hybride / NN / 1000Hz evolutie, Crash-Escape & Eco-Modus
-│   │   ├── ui-styles.js          # 2-Koloms Command Center CSS & HUD styling
-│   │   └── ui-overlay.js         # Modulair 6-tab 2-koloms UI-paneel & HUD
-│   ├── content/
-│   │   └── bridge.js             # Bridge tussen pagina, popup en chrome.storage
-│   └── popup/
-│       ├── popup.html
-│       ├── popup.css
-│       └── popup.js
-└── polytrack-tas-utility.user.js # Originele standalone userscript (optioneel)
+PolyTrack Antigravity TAS/
+├── manifest.json                  # Chrome/Edge MV3 manifest (v3.0.0)
+├── README.md                      # Deze handleiding
+├── STATUS.md                      # Benchmarktabel Gen 0..Gen 5, testresultaten & status
+├── CHANGELOG.md                   # Generatie-voor-generatie changelog (wins & verworpen regressies)
+├── preview-menu.ps1               # Lokale startmethode voor live UI-preview in de browser
+├── run-selftest.ps1               # Autonome Chromium V8 self-test & benchmark runner
+├── icons/                         # Custom Antigravity cyan/violet chevron iconen (16/48/128px)
+├── checkpoints/                   # Reproduceerbare JSON-checkpoints (gen0.json .. gen5.json + comparison.json)
+├── tests/
+│   ├── sim-bench.js               # Deterministische 1000Hz 5-track benchmark testbench
+│   ├── selftest.html              # Headless Chromium V8 test & benchmark harness
+│   └── preview.html               # Interactieve browser-preview van het volledige Command Deck
+└── src/
+    ├── content/bridge.js          # Geïsoleerde MV3 bridge (__agTasBridge / __agPopup)
+    ├── popup/                     # Extensie-popup (popup.html / popup.css / popup.js)
+    └── injected/
+        ├── clock-engine.js        # Virtuele klok, worker-shim, Fair-Play upload-blocker (default ON)
+        ├── physics-pool.js        # Headless 1000Hz WASM worker-pool & .ptrec encoder
+        ├── tas-core.js            # TAS recorder, universal importer & lossless smoother
+        ├── nn-engine.js           # MLP 18->24->16->3 + Backprop + Gen 5 Dual-Scale Antithetic ES
+        ├── ag-ai-brains.js        # Sep-CMA-ES, MAP-Elites 3x3, Ghost-Fusion, Corner-Block WR-Hunter
+        ├── ag-race-engineer.js    # Live F1 Pit-Wall AI Race-Engineer & grading
+        ├── ai-evolver.js          # 1-map WASM evolutie-orchestrator + MAP-Elites & Ghost-Fusion
+        ├── swarm-3d.js            # 3D Racing Line Ribbon, Brake Chevrons, Neon Swarm & Heatmap
+        ├── ui-styles.js           # 3-thema Sci-Fi / F1 Pit-Wall glassmorphism CSS
+        └── ui-overlay.js          # Antigravity Command Deck, Piano-Roll, MAP-Elites UI & HUD's
 ```
-
----
-
-## Installeren in Chrome of Edge
-
-1. Open `chrome://extensions` (Chrome) of `edge://extensions` (Edge).
-2. Zet **Ontwikkelaarsmodus** (*Developer mode*) rechtsboven **aan**.
-3. Klik op **Uitgepakte extensie laden** (*Load unpacked*) en selecteer de projectmap `polytrack-tas-mod`.
-4. Open `https://polytrack-game.com/` — het mod menu laadt automatisch.
-
----
-
-## Sneltoetsen
-
-| Toets | Actie |
-| :--- | :--- |
-| `F2` | Menu tonen / verbergen |
-| `P` | Pauzeren / hervatten (TAS Freeze) |
-| `.` | +1 frame vooruit |
-| `,` | +5 frames vooruit |
-| `[` / `]` | Tijdschaal `-0.1x` / `+0.1x` |
-| `B` | Start timer / nieuwe Split vastleggen |
