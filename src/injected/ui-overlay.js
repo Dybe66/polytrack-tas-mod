@@ -362,7 +362,7 @@
 
       <div id="pt-tas-panel">
         <div class="pt-header" id="pt-drag-handle">
-          <span>PolyTrack Utility <span class="pt-badge">TAS v2</span></span>
+          <span>PolyTrack Utility <span class="pt-badge">TAS v2.2</span></span>
           <button class="pt-close" id="pt-close-btn" title="Verbergen (F2)">×</button>
         </div>
 
@@ -376,7 +376,7 @@
         </div>
 
         <div class="pt-body">
-          <!-- TAB 1: CONTROL -->
+          <!-- TAB 1: CONTROL (2-KOLOMS) -->
           <div class="pt-tab-pane active" data-pane="control">
             <div class="pt-stats">
               <div id="pt-fps">FPS: --</div>
@@ -384,305 +384,399 @@
               <div id="pt-vtime">0.0s</div>
             </div>
 
-            <div class="pt-section">
-              <div class="pt-row">
-                <span class="pt-label">Tijdschaal (Slow-Mo)</span>
-                <span id="pt-speed-val" style="font-family:monospace;color:#60a5fa;font-weight:700;">1.00x</span>
-              </div>
-              <input type="range" id="pt-speed-slider" class="pt-slider" min="0.05" max="2.0" step="0.05" value="1.0">
-              <div class="pt-presets">
-                <button class="pt-preset" data-speed="0.1">0.1x</button>
-                <button class="pt-preset" data-speed="0.25">0.25x</button>
-                <button class="pt-preset" data-speed="0.5">0.5x</button>
-                <button class="pt-preset" data-speed="1.0">1.0x</button>
-                <button class="pt-preset" data-speed="1.5">1.5x</button>
-              </div>
-            </div>
-
-            <div class="pt-section">
-              <div class="pt-row">
-                <span class="pt-label">Frame Advance</span>
-                <select id="pt-fps-select" class="pt-select" title="Vaste stapgrootte bij Frame Advance">
-                  <option value="60">60 Hz stap</option>
-                  <option value="120">120 Hz stap</option>
-                  <option value="30">30 Hz stap</option>
-                </select>
-              </div>
-              <div class="pt-row">
-                <button class="pt-btn" id="pt-pause-btn">⏸ Pauzeren (P)</button>
-                <button class="pt-btn" id="pt-step1-btn">⏭ +1 (.)</button>
-                <button class="pt-btn" id="pt-step5-btn">⏩ +5 (,)</button>
-              </div>
-            </div>
-
-            <div class="pt-section">
-              <div class="pt-row">
-                <span class="pt-label">TAS Opname & Playback</span>
-                <span id="pt-tas-count" class="pt-muted">Inputs: 0</span>
-              </div>
-              <div class="pt-row">
-                <button class="pt-btn" id="pt-rec-btn">⏺ Opnemen</button>
-                <button class="pt-btn" id="pt-play-btn">▶ Speel TAS af</button>
-              </div>
-              <label class="pt-row" style="cursor:pointer;">
-                <span class="pt-muted">Auto-restart vanaf start (T) bij playback</span>
-                <input type="checkbox" id="pt-autorestart-cb">
-              </label>
-            </div>
-          </div>
-
-          <!-- TAB 2: TAS TIMELINE EDITOR -->
-          <div class="pt-tab-pane" data-pane="editor">
-            <div class="pt-section">
-              <div class="pt-row">
-                <span class="pt-label">Event toevoegen</span>
-                <span id="pt-editor-summary" class="pt-muted">0 events</span>
-              </div>
-              <div class="pt-row">
-                <input type="number" id="pt-add-frame" class="pt-input" style="width:65px;" min="0" value="0" placeholder="Frame">
-                <select id="pt-add-code" class="pt-select" style="flex:1;">${buildKeyOptions('KeyW')}</select>
-                <select id="pt-add-type" class="pt-select" style="width:72px;">
-                  <option value="keydown">DOWN</option>
-                  <option value="keyup">UP</option>
-                </select>
-                <button class="pt-btn pt-btn-sm pt-btn-primary" id="pt-add-ev-btn">+</button>
-              </div>
-              <div class="pt-row">
-                <button class="pt-btn pt-btn-sm" id="pt-shift-m5">-5f</button>
-                <button class="pt-btn pt-btn-sm" id="pt-shift-m1">-1f</button>
-                <button class="pt-btn pt-btn-sm" id="pt-shift-p1">+1f</button>
-                <button class="pt-btn pt-btn-sm" id="pt-shift-p5">+5f</button>
-                <button class="pt-btn pt-btn-sm pt-btn-danger" id="pt-clear-ev-btn">Wis alles</button>
-              </div>
-            </div>
-
-            <div class="pt-scroll-list" id="pt-editor-list"></div>
-
-            <div class="pt-row">
-              <button class="pt-btn pt-btn-success" id="pt-editor-play-btn" title="Speel deze TAS direct af op exacte 1000Hz fysica">▶ Speel af</button>
-              <button class="pt-btn pt-btn-primary" id="pt-import-btn">Import</button>
-              <button class="pt-btn pt-btn-sm" id="pt-export-btn">Export</button>
-            </div>
-          </div>
-
-          <!-- TAB 3: RUN MANAGER -->
-          <div class="pt-tab-pane" data-pane="runs">
-            <div class="pt-section">
-              <div class="pt-row">
-                <span class="pt-label">Huidige TAS opslaan</span>
-                <span id="pt-runs-count" class="pt-muted">0 opgeslagen</span>
-              </div>
-              <input type="text" id="pt-run-track" class="pt-input" placeholder="Track naam (bijv. Summer 1)" value="Track 1">
-              <div class="pt-row">
-                <input type="text" id="pt-run-name" class="pt-input" style="flex:1;" placeholder="Run naam (bijv. WR-poging)">
-                <button class="pt-btn pt-btn-sm pt-btn-primary" id="pt-run-save-btn">Opslaan</button>
-              </div>
-            </div>
-
-            <div class="pt-scroll-list" id="pt-runs-list"></div>
-          </div>
-
-          <!-- TAB 4: LOKALE SPLIT TIMER -->
-          <div class="pt-tab-pane" data-pane="splits">
-            <div class="pt-section">
-              <div class="pt-row">
-                <span class="pt-label">Track</span>
-                <input type="text" id="pt-split-track" class="pt-input" style="width:150px;" value="Track 1">
-              </div>
-              <div class="pt-timer-big" id="pt-split-timer-val">00.000s</div>
-              <div class="pt-row">
-                <button class="pt-btn pt-btn-primary" id="pt-split-start-btn">▶ Start (B)</button>
-                <button class="pt-btn" id="pt-split-arm-btn">Arm (W)</button>
-                <button class="pt-btn" id="pt-split-reset-btn">Reset</button>
-              </div>
-              <label class="pt-row" style="cursor:pointer;">
-                <span class="pt-muted">Auto-arm op R (start bij W / ↑)</span>
-                <input type="checkbox" id="pt-autotimer-cb">
-              </label>
-            </div>
-
-            <div class="pt-section">
-              <div class="pt-row">
-                <span class="pt-label">Splits</span>
-                <span id="pt-split-pb-info" class="pt-muted">Geen PB</span>
-              </div>
-              <div class="pt-scroll-list" id="pt-splits-list" style="max-height:130px;"></div>
-              <div class="pt-row">
-                <button class="pt-btn pt-btn-success" id="pt-split-savepb-btn">Opslaan als PB</button>
-                <button class="pt-btn pt-btn-danger" id="pt-split-clearpb-btn">PB wissen</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- TAB 5: AI EVOLVE (1-MAP MULTI-CAR WASM ENGINE) -->
-          <div class="pt-tab-pane" data-pane="ai">
-            <div class="pt-section">
-              <div class="pt-row">
-                <span class="pt-label">AI 1-Map Engine (WASM)</span>
-                <span id="pt-ai-sim-badge" class="pt-pill pt-pill-amber">Wacht op track</span>
-              </div>
-              <div id="pt-ai-status" class="pt-muted" style="font-size:10.5px;">Open een track in PolyTrack</div>
-              <div id="pt-ai-learn-note" style="font-size:10.5px;color:#38bdf8;line-height:1.35;">18-Sensor Neuraal Netwerk + 1000Hz WR-tuner</div>
-              <div class="pt-row" style="align-items:center;">
-                <span class="pt-muted" style="font-size:11px;">AI Modus</span>
-                <select id="pt-ai-mode" class="pt-select" style="flex:1;max-width:215px;" title="Kies tussen Hybride (eerst Precisie voor de grote lijnen, daarna Neuraal Netwerk), puur Neuraal Netwerk, of puur 1000Hz Precisie">
-                  <option value="hybrid" selected>🔀 Hybride (Precisie → NN)</option>
-                  <option value="nn">🧠 Neuraal Netwerk (Closed-Loop)</option>
-                  <option value="precision">⚡ 1000Hz Precisie (Verbeterd)</option>
-                </select>
-              </div>
-              <div id="pt-ai-nn-row" class="pt-row" style="align-items:center;gap:4px;">
-                <select id="pt-ai-pretrain-src" class="pt-select" style="flex:1;min-width:105px;" title="Kies welke trainingsdata wordt toegevoegd aan de persistente NN Replay Buffer">
-                  <option value="all" selected>Alle bronnen</option>
-                  <option value="leaderboard">🏆 Leaderboard Top 5</option>
-                  <option value="human">🏁 Mijn ronde(s)</option>
-                  <option value="editor">📝 Editor / WR</option>
-                  <option value="dataset">📚 Alleen dataset</option>
-                </select>
-                <button class="pt-btn pt-btn-sm pt-btn-primary" id="pt-ai-nn-pretrain-btn" title="Voeg nieuwe data toe aan de Replay Buffer en train het Neurale Netwerk door op ALLE opgeslagen + nieuwe data">🎓 Pre-train</button>
-                <button class="pt-btn pt-btn-sm" id="pt-ai-nn-polish-btn" title="Zet de beste NN-ronde over naar de ⚡ 1000Hz WR-tuner">⚡ 1000Hz</button>
-                <button class="pt-btn pt-btn-sm pt-btn-danger" id="pt-ai-nn-clear-ds-btn" title="Wis alleen de opgeslagen NN trainings-dataset voor deze map">×</button>
-              </div>
-              <label class="pt-row" style="cursor:pointer;" title="Voegt automatisch elke nieuwe snellere Champion én elke zelf gereden ronde toe aan de NN Replay Buffer en traint het netwerk continu door">
-                <span class="pt-muted" style="color:#38bdf8;">♻️ Auto-leer van elke nieuwe Champion &amp; eigen ronde</span>
-                <input type="checkbox" id="pt-ai-autolearn" checked>
-              </label>
-              <div id="pt-ai-nn-info" class="pt-muted" style="font-size:10px;color:#a78bfa;line-height:1.3;">🧠 MLP 18→24→16→3 (907 gewichten) • 📚 0 frames</div>
-              <div class="pt-row">
-                <button class="pt-btn pt-btn-primary" id="pt-ai-start-btn">▶ Start Evolutie</button>
-                <button class="pt-btn pt-btn-sm" id="pt-ai-swarm3d-btn" title="Toon/verberg alle AI-auto's live op 1 3D-map">3D: Aan</button>
-                <button class="pt-btn pt-btn-danger pt-btn-sm" id="pt-ai-reset-btn">Reset</button>
-              </div>
-              <div class="pt-row">
-                <label class="pt-muted">Bots/Gen
-                  <input type="number" id="pt-ai-pop" class="pt-input" style="width:52px;" min="10" max="200" value="30">
-                </label>
-                <label class="pt-muted" title="Headless WASM CPU-workers (tot al je CPU-threads, 0 extra games!)">Workers
-                  <select id="pt-ai-workers" class="pt-select" style="width:54px;">
-                    <option value="1">1</option>
-                    <option value="2">2</option>
-                    <option value="4" selected>4</option>
-                    <option value="6">6</option>
-                    <option value="8">8</option>
-                    <option value="12">12</option>
-                    <option value="16">16</option>
-                  </select>
-                </label>
-                <label class="pt-muted">Elites
-                  <input type="number" id="pt-ai-elites" class="pt-input" style="width:40px;" min="1" max="15" value="4">
-                </label>
-              </div>
-              <div class="pt-row">
-                <label class="pt-muted">Mut%
-                  <input type="number" id="pt-ai-mut" class="pt-input" style="width:44px;" min="1" max="50" value="14">
-                </label>
-                <label class="pt-muted">Sec
-                  <input type="number" id="pt-ai-horizon" class="pt-input" style="width:46px;" min="3" max="45" step="0.5" value="8">
-                </label>
-                <label class="pt-muted" style="cursor:pointer;">
-                  <input type="checkbox" id="pt-ai-autoext" checked> Auto+
-                </label>
-              </div>
-              <label class="pt-row" style="cursor:pointer;" title="Pauzeert PolyTrack's 3D WebGL-renderer (GPU ~0%), verlaagt CPU-piekbelasting en slaat elke verbetering direct op — ideaal om 's nachts door te trainen">
-                <span class="pt-muted" style="color:#c084fc;">🌙 Nacht / Eco-Modus (GPU uit, zuinige CPU)</span>
-                <input type="checkbox" id="pt-ai-eco-mode">
-              </label>
-              <label class="pt-row" style="cursor:pointer;">
-                <span class="pt-muted">Auto-Respawn bij Crash (live auto)</span>
-                <input type="checkbox" id="pt-ai-autorespawn">
-              </label>
-              <label class="pt-row" style="cursor:pointer;" title="Blokkeert alleen POST-uploads naar het online leaderboard (leaderboard bekijken & ghosts laden blijft gewoon werken)">
-                <span class="pt-muted" style="color:#4ade80;">🛡️ Blokkeer online leaderboard-upload</span>
-                <input type="checkbox" id="pt-ai-block-upload" checked>
-              </label>
-            </div>
-
-            <div class="pt-section" style="gap:5px;">
-              <div class="pt-row">
-                <span class="pt-label">Basisronde (optioneel)</span>
-                <span id="pt-ai-seed-badge" class="pt-muted">Geen (random)</span>
-              </div>
-              <div class="pt-row">
-                <button class="pt-btn pt-btn-sm pt-btn-primary" id="pt-ai-seed-human-btn" title="Rijd eerst zelf een ronde (wordt automatisch opgenomen) en klik hier om daarop verder te trainen">🏁 Mijn ronde</button>
-                <button class="pt-btn pt-btn-sm" id="pt-ai-seed-paste-btn" title="Plak een Pastebin / WR JSON of replay string als AI-basis">📋 Plak WR</button>
-                <button class="pt-btn pt-btn-sm" id="pt-ai-seed-editor-btn" title="Gebruik de geladen TAS-run uit de Editor als basis">Editor</button>
-                <button class="pt-btn pt-btn-sm pt-btn-danger" id="pt-ai-seed-clear-btn" title="Basis wissen (weer random starten)">×</button>
-              </div>
-              <div class="pt-row" style="align-items:center;">
-                <label class="pt-muted" style="cursor:pointer;display:flex;align-items:center;gap:5px;">
-                  <input type="checkbox" id="pt-ai-use-lb">
-                  <span>Openbaar Leaderboard</span>
-                </label>
-                <div style="display:flex;gap:4px;">
-                  <button class="pt-btn pt-btn-sm" id="pt-ai-seed-lb-btn" title="Haal de openbare Top 5 wereld-runs op van deze track en bouw daarop verder">🏆 Top 5</button>
-                  <button class="pt-btn pt-btn-sm" id="pt-ai-watch-wr-btn" title="Speel de #1 openbare WR-run af op 1000Hz">▶ #1</button>
+            <div class="pt-grid-2">
+              <div class="pt-col">
+                <div class="pt-section" style="flex:1;">
+                  <div class="pt-row">
+                    <span class="pt-label">Tijdschaal (Slow-Mo)</span>
+                    <span id="pt-speed-val" style="font-family:monospace;color:#60a5fa;font-weight:700;">1.00x</span>
+                  </div>
+                  <input type="range" id="pt-speed-slider" class="pt-slider" min="0.05" max="2.0" step="0.05" value="1.0">
+                  <div class="pt-presets">
+                    <button class="pt-preset" data-speed="0.1">0.1x</button>
+                    <button class="pt-preset" data-speed="0.25">0.25x</button>
+                    <button class="pt-preset" data-speed="0.5">0.5x</button>
+                    <button class="pt-preset" data-speed="1.0">1.0x</button>
+                    <button class="pt-preset" data-speed="1.5">1.5x</button>
+                  </div>
                 </div>
               </div>
-              <div id="pt-ai-lb-info" class="pt-muted" style="font-size:10px;">Openbaar leaderboard: klik een map aan in PolyTrack</div>
-              <div id="pt-ai-lb-list" style="display:none;max-height:70px;overflow-y:auto;font-family:ui-monospace,monospace;font-size:10px;background:rgba(2,6,23,0.45);border-radius:6px;padding:4px 6px;gap:2px;"></div>
-              <div class="pt-row" style="align-items:center;">
-                <button class="pt-btn pt-btn-sm" id="pt-ai-hm-load-btn" title="Vergelijk jouw AI-Champion met de #1 Leaderboard Ghost op 1000Hz — AI focust direct op rode tijdverlies-bochten!">🔥 Heatmap vs Ghost</button>
-                <button class="pt-btn pt-btn-sm" id="pt-ai-hm-toggle-btn" title="Toon/verberg 2D + 3D tijdverlies-heatmap">HM: Aan</button>
+
+              <div class="pt-col">
+                <div class="pt-section">
+                  <div class="pt-row">
+                    <span class="pt-label">Frame Advance</span>
+                    <select id="pt-fps-select" class="pt-select" title="Vaste stapgrootte bij Frame Advance">
+                      <option value="60">60 Hz stap</option>
+                      <option value="120">120 Hz stap</option>
+                      <option value="30">30 Hz stap</option>
+                    </select>
+                  </div>
+                  <div class="pt-row">
+                    <button class="pt-btn" id="pt-pause-btn">⏸ Pauzeren (P)</button>
+                    <button class="pt-btn" id="pt-step1-btn">⏭ +1 (.)</button>
+                    <button class="pt-btn" id="pt-step5-btn">⏩ +5 (,)</button>
+                  </div>
+                </div>
+
+                <div class="pt-section">
+                  <div class="pt-row">
+                    <span class="pt-label">TAS Opname &amp; Playback</span>
+                    <span id="pt-tas-count" class="pt-muted">Inputs: 0</span>
+                  </div>
+                  <div class="pt-row">
+                    <button class="pt-btn" id="pt-rec-btn">⏺ Opnemen</button>
+                    <button class="pt-btn" id="pt-play-btn">▶ Speel TAS af</button>
+                  </div>
+                  <label class="pt-row" style="cursor:pointer;">
+                    <span class="pt-muted">Auto-restart vanaf start (T) bij playback</span>
+                    <input type="checkbox" id="pt-autorestart-cb">
+                  </label>
+                </div>
               </div>
-              <div id="pt-ai-hm-info" class="pt-muted" style="font-size:10px;line-height:1.3;">Heatmap: klik 'Heatmap vs Ghost' om tijdverlies-bochten te vinden</div>
-            </div>
-
-            <div class="pt-stats">
-              <div id="pt-ai-gen">Gen: 0</div>
-              <div id="pt-ai-bot">0/30</div>
-              <div id="pt-ai-bestcp">CP: 0</div>
-            </div>
-
-            <div class="pt-section" style="gap:4px;">
-              <div class="pt-row">
-                <span class="pt-muted">1-Map Swarm (Groen=Beste, Rood=Crash)</span>
-                <span id="pt-ai-bestfit" class="pt-muted" style="color:#4ade80;">Best: 0</span>
-              </div>
-              <canvas id="pt-ai-swarm-canvas" width="290" height="110" style="width:100%;border-radius:6px;border:1px solid rgba(148,163,184,0.2);"></canvas>
-              <canvas id="pt-ai-chart-canvas" width="290" height="58" style="width:100%;border-radius:6px;border:1px solid rgba(148,163,184,0.2);"></canvas>
-            </div>
-
-            <div class="pt-row">
-              <button class="pt-btn pt-btn-success" id="pt-ai-play-btn" title="Rijd de beste AI-run live op de map">▶ Rijd Beste</button>
-              <button class="pt-btn pt-btn-sm" id="pt-ai-load-btn">Editor</button>
-              <button class="pt-btn pt-btn-sm" id="pt-ai-save-btn">Opslaan</button>
             </div>
           </div>
 
-          <!-- TAB 6: HUD & OPTIES -->
-          <div class="pt-tab-pane" data-pane="hud">
-            <div class="pt-section">
-              <label class="pt-row" style="cursor:pointer;">
-                <span class="pt-label">Input Display (WASD / Space)</span>
-                <input type="checkbox" id="pt-cb-input-hud">
-              </label>
-              <label class="pt-row" style="cursor:pointer;">
-                <span class="pt-label">Input Geschiedenis Feed</span>
-                <input type="checkbox" id="pt-cb-history-hud">
-              </label>
-              <label class="pt-row" style="cursor:pointer;">
-                <span class="pt-label">Mini Split Timer HUD</span>
-                <input type="checkbox" id="pt-cb-split-hud">
-              </label>
-              <label class="pt-row" style="cursor:pointer;">
-                <span class="pt-label">Tijdschaal / REC Status Badge</span>
-                <input type="checkbox" id="pt-cb-time-badge">
-              </label>
-              <label class="pt-row" style="cursor:pointer;">
-                <span class="pt-label">Sneltoetsen actief</span>
-                <input type="checkbox" id="pt-cb-hotkeys">
-              </label>
+          <!-- TAB 2: TAS TIMELINE EDITOR (2-KOLOMS) -->
+          <div class="pt-tab-pane" data-pane="editor">
+            <div class="pt-grid-2">
+              <div class="pt-col">
+                <div class="pt-section">
+                  <div class="pt-row">
+                    <span class="pt-label">Event toevoegen</span>
+                    <span id="pt-editor-summary" class="pt-muted">0 events</span>
+                  </div>
+                  <div class="pt-row">
+                    <input type="number" id="pt-add-frame" class="pt-input" style="width:62px;" min="0" value="0" placeholder="Frame">
+                    <select id="pt-add-code" class="pt-select" style="flex:1;">${buildKeyOptions('KeyW')}</select>
+                    <select id="pt-add-type" class="pt-select" style="width:68px;">
+                      <option value="keydown">DOWN</option>
+                      <option value="keyup">UP</option>
+                    </select>
+                    <button class="pt-btn pt-btn-sm pt-btn-primary" id="pt-add-ev-btn">+</button>
+                  </div>
+                  <div class="pt-row">
+                    <button class="pt-btn pt-btn-sm" id="pt-shift-m5">-5f</button>
+                    <button class="pt-btn pt-btn-sm" id="pt-shift-m1">-1f</button>
+                    <button class="pt-btn pt-btn-sm" id="pt-shift-p1">+1f</button>
+                    <button class="pt-btn pt-btn-sm" id="pt-shift-p5">+5f</button>
+                    <button class="pt-btn pt-btn-sm pt-btn-danger" id="pt-clear-ev-btn">Wis alles</button>
+                  </div>
+                </div>
+
+                <div class="pt-section" style="gap:5px;">
+                  <div class="pt-row">
+                    <span class="pt-label">✨ Input Smoother (1000Hz)</span>
+                    <span id="pt-smooth-info" class="pt-muted pt-line-fixed" style="font-size:10px;max-width:145px;text-align:right;">0ms verlies garantie</span>
+                  </div>
+                  <div class="pt-param-grid">
+                    <label class="pt-param-cell" title="Verwijdert/samenvoegt inputs korter dan dit aantal ms">Hold
+                      <input type="number" id="pt-smooth-hold" class="pt-input" min="5" max="500" step="5" value="35">
+                    </label>
+                    <label class="pt-param-cell" title="Dicht korte loslaat-gaatjes korter dan dit aantal ms">Gap
+                      <input type="number" id="pt-smooth-gap" class="pt-input" min="0" max="500" step="5" value="30">
+                    </label>
+                    <label class="pt-param-cell" title="Maximaal toegestaan tijdverlies in ms (0 = even snel of sneller)">Verl.
+                      <input type="number" id="pt-smooth-loss" class="pt-input" min="0" max="2000" step="5" value="0">
+                    </label>
+                  </div>
+                  <div id="pt-smooth-bar-wrap" style="display:none;width:100%;height:5px;background:rgba(15,23,42,0.9);border-radius:999px;overflow:hidden;">
+                    <div id="pt-smooth-bar" style="width:0%;height:100%;background:linear-gradient(90deg,#3b82f6,#4ade80);transition:width 0.15s;"></div>
+                  </div>
+                  <div class="pt-row">
+                    <button class="pt-btn pt-btn-primary" id="pt-smooth-btn">✨ Smooth (1000Hz)</button>
+                    <button class="pt-btn pt-btn-sm" id="pt-smooth-undo-btn" disabled>↩ Undo</button>
+                  </div>
+                </div>
+
+                <div class="pt-row">
+                  <button class="pt-btn pt-btn-success" id="pt-editor-play-btn" title="Speel deze TAS direct af op exacte 1000Hz fysica">▶ Speel af</button>
+                  <button class="pt-btn pt-btn-primary" id="pt-import-btn">Import</button>
+                  <button class="pt-btn pt-btn-sm" id="pt-export-btn">Export</button>
+                </div>
+              </div>
+
+              <div class="pt-col">
+                <div class="pt-section" style="flex:1;">
+                  <span class="pt-label">Timeline Events</span>
+                  <div class="pt-scroll-list" id="pt-editor-list" style="max-height:265px;"></div>
+                </div>
+              </div>
             </div>
-            <div class="pt-section pt-muted" style="line-height:1.5;">
-              <strong>Sneltoetsen:</strong><br>
-              <code>F2</code> Menu | <code>P</code> Pauze | <code>.</code> +1f | <code>,</code> +5f<br>
-              <code>[</code> / <code>]</code> Tijdschaal | <code>B</code> Split
+          </div>
+
+          <!-- TAB 3: RUN MANAGER (2-KOLOMS) -->
+          <div class="pt-tab-pane" data-pane="runs">
+            <div class="pt-grid-2">
+              <div class="pt-col">
+                <div class="pt-section">
+                  <div class="pt-row">
+                    <span class="pt-label">Huidige TAS opslaan</span>
+                    <span id="pt-runs-count" class="pt-muted">0 opgeslagen</span>
+                  </div>
+                  <input type="text" id="pt-run-track" class="pt-input" placeholder="Track naam (bijv. Summer 1)" value="Track 1">
+                  <div class="pt-row">
+                    <input type="text" id="pt-run-name" class="pt-input" style="flex:1;" placeholder="Run naam (bijv. WR-poging)">
+                    <button class="pt-btn pt-btn-sm pt-btn-primary" id="pt-run-save-btn">Opslaan</button>
+                  </div>
+                </div>
+              </div>
+              <div class="pt-col">
+                <div class="pt-section" style="flex:1;">
+                  <span class="pt-label">Opgeslagen Runs</span>
+                  <div class="pt-scroll-list" id="pt-runs-list" style="max-height:240px;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: LOKALE SPLIT TIMER (2-KOLOMS) -->
+          <div class="pt-tab-pane" data-pane="splits">
+            <div class="pt-grid-2">
+              <div class="pt-col">
+                <div class="pt-section">
+                  <div class="pt-row">
+                    <span class="pt-label">Track</span>
+                    <input type="text" id="pt-split-track" class="pt-input" style="width:160px;" value="Track 1">
+                  </div>
+                  <div class="pt-timer-big" id="pt-split-timer-val">00.000s</div>
+                  <div class="pt-row">
+                    <button class="pt-btn pt-btn-primary" id="pt-split-start-btn">▶ Start (B)</button>
+                    <button class="pt-btn" id="pt-split-arm-btn">Arm (W)</button>
+                    <button class="pt-btn" id="pt-split-reset-btn">Reset</button>
+                  </div>
+                  <label class="pt-row" style="cursor:pointer;">
+                    <span class="pt-muted">Auto-arm op R (start bij W / ↑)</span>
+                    <input type="checkbox" id="pt-autotimer-cb">
+                  </label>
+                </div>
+              </div>
+
+              <div class="pt-col">
+                <div class="pt-section" style="flex:1;">
+                  <div class="pt-row">
+                    <span class="pt-label">Splits</span>
+                    <span id="pt-split-pb-info" class="pt-muted">Geen PB</span>
+                  </div>
+                  <div class="pt-scroll-list" id="pt-splits-list" style="max-height:150px;"></div>
+                  <div class="pt-row">
+                    <button class="pt-btn pt-btn-success" id="pt-split-savepb-btn">Opslaan als PB</button>
+                    <button class="pt-btn pt-btn-danger" id="pt-split-clearpb-btn">PB wissen</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 5: AI EVOLVE — OPTIE A: 2-KOLOMS COMMAND CENTER (ZERO-SCROLL) -->
+          <div class="pt-tab-pane" data-pane="ai">
+            <div class="pt-grid-2">
+              <!-- LINKER KOLOM: ENGINE CONTROLS, PARAMETERS, SEED & HEATMAP -->
+              <div class="pt-col">
+                <div class="pt-section">
+                  <div class="pt-row">
+                    <span class="pt-label">AI 1-Map Engine (WASM)</span>
+                    <span id="pt-ai-sim-badge" class="pt-pill pt-pill-amber">Wacht op track</span>
+                  </div>
+                  <div id="pt-ai-status" class="pt-muted pt-line-fixed" style="font-size:10px;">Open een track in PolyTrack</div>
+                  <div id="pt-ai-learn-note" class="pt-line-fixed-2" style="font-size:10px;color:#38bdf8;">18-Sensor Neuraal Netwerk + 1000Hz WR-tuner</div>
+
+                  <div class="pt-row">
+                    <button class="pt-btn pt-btn-primary" id="pt-ai-start-btn">▶ Start Evolutie</button>
+                    <button class="pt-btn pt-btn-sm pt-btn-warn" id="pt-ai-escape-btn" title="Forceer een diepe Crash-Backtrack + Rem/Drift-golf (1.5s–6.5s vóór de muur) en verhoog de horizon">🔓 Escape</button>
+                    <button class="pt-btn pt-btn-sm" id="pt-ai-swarm3d-btn" title="Toon/verberg alle AI-auto's live op 1 3D-map">3D: Aan</button>
+                    <button class="pt-btn pt-btn-danger pt-btn-sm" id="pt-ai-reset-btn" title="Reset evolutie">↻</button>
+                  </div>
+
+                  <div class="pt-row" style="align-items:center;">
+                    <span class="pt-muted" style="font-size:10.5px;white-space:nowrap;">Modus</span>
+                    <select id="pt-ai-mode" class="pt-select" style="flex:1;padding:3px 6px;font-size:11px;" title="Kies tussen Hybride (eerst Precisie voor de grote lijnen, daarna Neuraal Netwerk), puur Neuraal Netwerk, of puur 1000Hz Precisie">
+                      <option value="hybrid" selected>🔀 Hybride (Precisie → NN)</option>
+                      <option value="nn">🧠 Neuraal Netwerk (Closed-Loop)</option>
+                      <option value="precision">⚡ 1000Hz Precisie (Verbeterd)</option>
+                    </select>
+                  </div>
+
+                  <div id="pt-ai-nn-row" class="pt-row" style="align-items:center;gap:4px;">
+                    <select id="pt-ai-pretrain-src" class="pt-select" style="flex:1;min-width:90px;padding:3px 5px;font-size:10.5px;" title="Kies welke trainingsdata wordt toegevoegd aan de persistente NN Replay Buffer">
+                      <option value="all" selected>Alle bronnen</option>
+                      <option value="leaderboard">🏆 Leaderboard Top 5</option>
+                      <option value="human">🏁 Mijn ronde(s)</option>
+                      <option value="editor">📝 Editor / WR</option>
+                      <option value="dataset">📚 Alleen dataset</option>
+                    </select>
+                    <button class="pt-btn pt-btn-sm pt-btn-primary" id="pt-ai-nn-pretrain-btn" title="Voeg nieuwe data toe aan de Replay Buffer en train het Neurale Netwerk door">🎓 Pre-train</button>
+                    <button class="pt-btn pt-btn-sm" id="pt-ai-nn-polish-btn" title="Zet de beste NN-ronde over naar de ⚡ 1000Hz WR-tuner">⚡ 1000Hz</button>
+                    <button class="pt-btn pt-btn-sm pt-btn-danger" id="pt-ai-nn-clear-ds-btn" title="Wis opgeslagen NN trainings-dataset voor deze map">×</button>
+                  </div>
+                  <div id="pt-ai-nn-info" class="pt-muted pt-line-fixed" style="font-size:9.5px;color:#a78bfa;">🧠 MLP 18→24→16→3 (907 gewichten) • 📚 0 frames</div>
+
+                  <div class="pt-param-grid">
+                    <label class="pt-param-cell">Bots
+                      <input type="number" id="pt-ai-pop" class="pt-input" min="10" max="200" value="30">
+                    </label>
+                    <label class="pt-param-cell" title="Headless WASM CPU-workers">CPU
+                      <select id="pt-ai-workers" class="pt-select">
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="4" selected>4</option>
+                        <option value="6">6</option>
+                        <option value="8">8</option>
+                        <option value="12">12</option>
+                        <option value="16">16</option>
+                      </select>
+                    </label>
+                    <label class="pt-param-cell">Elites
+                      <input type="number" id="pt-ai-elites" class="pt-input" min="1" max="15" value="4">
+                    </label>
+                    <label class="pt-param-cell">Mut%
+                      <input type="number" id="pt-ai-mut" class="pt-input" min="1" max="50" value="14">
+                    </label>
+                    <label class="pt-param-cell">Sec
+                      <input type="number" id="pt-ai-horizon" class="pt-input" min="3" max="120" step="0.5" value="8">
+                    </label>
+                    <label class="pt-param-cell" style="cursor:pointer;">Auto+
+                      <input type="checkbox" id="pt-ai-autoext" checked>
+                    </label>
+                  </div>
+
+                  <div class="pt-toggle-grid">
+                    <label class="pt-toggle-item" title="Voegt automatisch elke nieuwe Champion en eigen ronde toe aan de NN Replay Buffer">
+                      <span style="color:#38bdf8;">♻️ Auto-leer</span>
+                      <input type="checkbox" id="pt-ai-autolearn" checked>
+                    </label>
+                    <label class="pt-toggle-item" title="Pauzeert 3D WebGL-renderer (GPU ~0%) voor zuinig door-trainen">
+                      <span style="color:#c084fc;">🌙 Eco-Modus</span>
+                      <input type="checkbox" id="pt-ai-eco-mode">
+                    </label>
+                    <label class="pt-toggle-item" title="Automatische respawn van live auto bij crash">
+                      <span style="color:#cbd5e1;">Auto-Respawn</span>
+                      <input type="checkbox" id="pt-ai-autorespawn">
+                    </label>
+                    <label class="pt-toggle-item" title="Blokkeert alleen POST-uploads naar het online leaderboard">
+                      <span style="color:#4ade80;">🛡️ Upload-Block</span>
+                      <input type="checkbox" id="pt-ai-block-upload" checked>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="pt-section" style="gap:4px;">
+                  <div class="pt-row">
+                    <span class="pt-label" style="white-space:nowrap;">Basisronde &amp; Heatmap</span>
+                    <span id="pt-ai-seed-badge" class="pt-muted pt-line-fixed" style="max-width:145px;text-align:right;font-size:10px;">Geen (random)</span>
+                  </div>
+                  <div class="pt-row">
+                    <button class="pt-btn pt-btn-sm pt-btn-primary" id="pt-ai-seed-human-btn" title="Train verder op je eigen gereden ronde">🏁 Mijn</button>
+                    <button class="pt-btn pt-btn-sm" id="pt-ai-seed-paste-btn" title="Plak een Pastebin / WR JSON of replay string als AI-basis">📋 Plak WR</button>
+                    <button class="pt-btn pt-btn-sm" id="pt-ai-seed-editor-btn" title="Gebruik de geladen TAS-run uit de Editor">Editor</button>
+                    <button class="pt-btn pt-btn-sm pt-btn-danger" id="pt-ai-seed-clear-btn" title="Basis wissen">×</button>
+                  </div>
+                  <div class="pt-row" style="align-items:center;">
+                    <label class="pt-muted" style="cursor:pointer;display:flex;align-items:center;gap:4px;font-size:10px;">
+                      <input type="checkbox" id="pt-ai-use-lb">
+                      <span>Leaderboard</span>
+                    </label>
+                    <div style="display:flex;gap:4px;">
+                      <button class="pt-btn pt-btn-sm" id="pt-ai-seed-lb-btn" title="Haal de openbare Top 5 wereld-runs op">🏆 Top 5</button>
+                      <button class="pt-btn pt-btn-sm" id="pt-ai-watch-wr-btn" title="Speel de #1 openbare WR-run af op 1000Hz">▶ #1</button>
+                      <button class="pt-btn pt-btn-sm" id="pt-ai-hm-load-btn" title="Vergelijk AI-Champion met #1 Ghost op 1000Hz">🔥 HM</button>
+                      <button class="pt-btn pt-btn-sm" id="pt-ai-hm-toggle-btn" title="Toon/verberg 2D + 3D heatmap">Aan</button>
+                    </div>
+                  </div>
+                  <div id="pt-ai-lb-info" class="pt-muted pt-line-fixed" style="font-size:9.5px;">Openbaar leaderboard: klik een map aan in PolyTrack</div>
+                  <div id="pt-ai-hm-info" class="pt-muted pt-line-fixed" style="font-size:9.5px;">Heatmap: klik 🔥 HM om tijdverlies-bochten te zien</div>
+                </div>
+              </div>
+
+              <!-- RECHTER KOLOM: TELEMETRIE, DOEL, WR, 1-MAP SWARM & FITNESS GRAFIEK -->
+              <div class="pt-col">
+                <div class="pt-stats">
+                  <div id="pt-ai-gen">Gen: 0</div>
+                  <div id="pt-ai-bot">0/30</div>
+                  <div id="pt-ai-bestcp">CP: 0</div>
+                </div>
+
+                <div class="pt-section" style="gap:4px;">
+                  <div class="pt-row" style="align-items:center;">
+                    <span class="pt-muted" style="display:flex;align-items:center;gap:4px;">
+                      🎯 Doel:
+                      <input type="number" id="pt-ai-target-sec" class="pt-input" style="width:60px;padding:2px 4px;font-family:ui-monospace,monospace;font-size:10.5px;" min="1" max="300" step="0.001" value="21.999" title="Doeltijd in seconden (standaard 21.999s voor Summer 1)">s
+                    </span>
+                    <span id="pt-ai-target-pct" style="font-family:ui-monospace,monospace;font-size:12px;font-weight:700;color:#60a5fa;">0.0%</span>
+                  </div>
+                  <div style="width:100%;height:7px;background:rgba(15,23,42,0.9);border:1px solid rgba(148,163,184,0.22);border-radius:999px;overflow:hidden;">
+                    <div id="pt-ai-target-bar" style="width:0%;height:100%;background:linear-gradient(90deg,#3b82f6,#22c55e);transition:width 0.2s ease;"></div>
+                  </div>
+                  <div id="pt-ai-target-detail" class="pt-muted pt-line-fixed" style="font-size:9.5px;font-family:ui-monospace,monospace;">Nog geen finish — wacht op eerste ronde</div>
+                </div>
+
+                <div class="pt-section" style="gap:5px;flex:1;">
+                  <div class="pt-row">
+                    <span class="pt-muted pt-line-fixed" style="flex:1;">1-Map Swarm (Groen=Best, Rood=Crash)</span>
+                    <span id="pt-ai-bestfit" class="pt-muted pt-line-fixed" style="color:#4ade80;max-width:120px;text-align:right;">Best: 0</span>
+                  </div>
+                  <div class="pt-fit-times">
+                    <div><span>AI Tijd</span><strong id="pt-ai-fit-time" style="color:#60a5fa;">--</strong></div>
+                    <div><span>WR (#1)</span><strong id="pt-ai-fit-wr" style="color:#facc15;">--</strong></div>
+                    <div><span>vs WR</span><strong id="pt-ai-fit-delta" style="color:#94a3b8;">--</strong></div>
+                  </div>
+                  <canvas id="pt-ai-swarm-canvas" width="290" height="128" style="width:100%;height:128px;display:block;border-radius:6px;border:1px solid rgba(148,163,184,0.2);"></canvas>
+                  <canvas id="pt-ai-chart-canvas" width="290" height="64" style="width:100%;height:64px;display:block;border-radius:6px;border:1px solid rgba(148,163,184,0.2);"></canvas>
+                  <div id="pt-ai-lb-list" style="display:none;max-height:52px;overflow-y:auto;font-family:ui-monospace,monospace;font-size:9.5px;background:rgba(2,6,23,0.45);border-radius:6px;padding:3px 6px;gap:2px;"></div>
+                </div>
+
+                <div class="pt-row">
+                  <button class="pt-btn pt-btn-success" id="pt-ai-play-btn" title="Rijd de beste AI-run live op de map">▶ Rijd Beste</button>
+                  <button class="pt-btn pt-btn-sm" id="pt-ai-load-btn">Editor</button>
+                  <button class="pt-btn pt-btn-sm" id="pt-ai-save-btn">Opslaan</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 6: HUD & OPTIES (2-KOLOMS) -->
+          <div class="pt-tab-pane" data-pane="hud">
+            <div class="pt-grid-2">
+              <div class="pt-col">
+                <div class="pt-section">
+                  <label class="pt-row" style="cursor:pointer;">
+                    <span class="pt-label">Input Display (WASD / Space)</span>
+                    <input type="checkbox" id="pt-cb-input-hud">
+                  </label>
+                  <label class="pt-row" style="cursor:pointer;">
+                    <span class="pt-label">Input Geschiedenis Feed</span>
+                    <input type="checkbox" id="pt-cb-history-hud">
+                  </label>
+                  <label class="pt-row" style="cursor:pointer;">
+                    <span class="pt-label">Mini Split Timer HUD</span>
+                    <input type="checkbox" id="pt-cb-split-hud">
+                  </label>
+                  <label class="pt-row" style="cursor:pointer;">
+                    <span class="pt-label">Tijdschaal / REC Status Badge</span>
+                    <input type="checkbox" id="pt-cb-time-badge">
+                  </label>
+                  <label class="pt-row" style="cursor:pointer;">
+                    <span class="pt-label">Sneltoetsen actief</span>
+                    <input type="checkbox" id="pt-cb-hotkeys">
+                  </label>
+                </div>
+              </div>
+              <div class="pt-col">
+                <div class="pt-section pt-muted" style="line-height:1.7;flex:1;">
+                  <strong style="color:#e2e8f0;">Sneltoetsen:</strong><br>
+                  <code>F2</code> Menu tonen / verbergen<br>
+                  <code>P</code> Game pauzeren / hervatten<br>
+                  <code>.</code> +1 frame vooruit &nbsp;|&nbsp; <code>,</code> +5 frames vooruit<br>
+                  <code>[</code> / <code>]</code> Tijdschaal verlagen / verhogen<br>
+                  <code>B</code> Start split timer / nieuwe split
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
         <div class="pt-footer">
-          Alleen voor lokale TAS & oefening — niet voor online leaderboards.
+          Alleen voor lokale TAS &amp; oefening — niet voor online leaderboards.
         </div>
       </div>
 
@@ -797,6 +891,13 @@
     el.aiBot = root.querySelector('#pt-ai-bot');
     el.aiBestCp = root.querySelector('#pt-ai-bestcp');
     el.aiBestFit = root.querySelector('#pt-ai-bestfit');
+    el.aiFitTime = root.querySelector('#pt-ai-fit-time');
+    el.aiFitWr = root.querySelector('#pt-ai-fit-wr');
+    el.aiFitDelta = root.querySelector('#pt-ai-fit-delta');
+    el.aiTargetSec = root.querySelector('#pt-ai-target-sec');
+    el.aiTargetPct = root.querySelector('#pt-ai-target-pct');
+    el.aiTargetBar = root.querySelector('#pt-ai-target-bar');
+    el.aiTargetDetail = root.querySelector('#pt-ai-target-detail');
     el.aiSwarmCanvas = root.querySelector('#pt-ai-swarm-canvas');
     el.aiChartCanvas = root.querySelector('#pt-ai-chart-canvas');
 
@@ -880,6 +981,88 @@
       const ok = await core.playExactCurrentTas();
       if (!ok) alert('Er zijn nog geen TAS-events geladen om af te spelen.');
     });
+
+    // Input Smoother (1000Hz Physics-Verified) listeners
+    const smoothBtn = root.querySelector('#pt-smooth-btn');
+    const smoothInfo = root.querySelector('#pt-smooth-info');
+    const smoothUndoBtn = root.querySelector('#pt-smooth-undo-btn');
+    const smoothBarWrap = root.querySelector('#pt-smooth-bar-wrap');
+    const smoothBar = root.querySelector('#pt-smooth-bar');
+    let isSmoothing = false;
+
+    smoothBtn.addEventListener('click', async (e) => {
+      e.target.blur();
+      if (isSmoothing) {
+        core.cancelSmooth?.();
+        smoothInfo.textContent = 'Stoppen...';
+        return;
+      }
+
+      const minHoldMs = parseFloat(root.querySelector('#pt-smooth-hold').value);
+      const minGapMs = parseFloat(root.querySelector('#pt-smooth-gap').value);
+      const maxLossMs = parseFloat(root.querySelector('#pt-smooth-loss').value);
+
+      isSmoothing = true;
+      smoothBtn.textContent = '⏹ Stop Smooth';
+      smoothBtn.classList.remove('pt-btn-primary');
+      smoothBtn.classList.add('pt-btn-danger');
+      if (smoothBarWrap) smoothBarWrap.style.display = 'block';
+      if (smoothBar) smoothBar.style.width = '5%';
+      smoothInfo.textContent = '1000Hz WASM starten...';
+      smoothInfo.style.color = '#60a5fa';
+
+      try {
+        const res = await core.smoothCurrentTasVerified({
+          minHoldMs,
+          minGapMs,
+          maxLossMs,
+          onProgress: (p) => {
+            if (p?.text) smoothInfo.textContent = p.text;
+            if (smoothBar && typeof p?.pct === 'number') smoothBar.style.width = `${p.pct}%`;
+          },
+        });
+
+        if (!res.ok) {
+          smoothInfo.textContent = res.error || 'Smoothing mislukt';
+          smoothInfo.style.color = '#f87171';
+          return;
+        }
+
+        const removed = Math.max(0, res.beforeTransitions - res.afterTransitions);
+        let timeSummary = '';
+        if (res.baseFinishMs && res.afterFinishMs) {
+          const diff = res.afterFinishMs - res.baseFinishMs;
+          const diffStr = diff <= 0 ? `${(diff / 1000).toFixed(3)}s` : `+${(diff / 1000).toFixed(3)}s`;
+          timeSummary = ` • ${(res.afterFinishMs / 1000).toFixed(3)}s (${diffStr})`;
+        }
+        smoothInfo.textContent = res.message
+          ? res.message
+          : `✓ ${res.beforeTransitions}→${res.afterTransitions} (-${removed})${timeSummary}`;
+        smoothInfo.style.color = '#4ade80';
+        if (smoothBar) smoothBar.style.width = '100%';
+        if (smoothUndoBtn) smoothUndoBtn.disabled = false;
+      } catch (err) {
+        smoothInfo.textContent = err?.message || 'Fout bij 1000Hz verificatie';
+        smoothInfo.style.color = '#f87171';
+      } finally {
+        isSmoothing = false;
+        smoothBtn.textContent = '✨ Smooth (1000Hz)';
+        smoothBtn.classList.remove('pt-btn-danger');
+        smoothBtn.classList.add('pt-btn-primary');
+      }
+    });
+
+    if (smoothUndoBtn) {
+      smoothUndoBtn.addEventListener('click', (e) => {
+        e.target.blur();
+        if (core.undoLastSmooth()) {
+          smoothInfo.textContent = 'Originele inputs hersteld';
+          smoothInfo.style.color = '#60a5fa';
+          if (smoothBarWrap) smoothBarWrap.style.display = 'none';
+          smoothUndoBtn.disabled = true;
+        }
+      });
+    }
 
     root.querySelector('#pt-export-btn').addEventListener('click', () => {
       const json = JSON.stringify(core.exportEvents(), null, 2);
@@ -1108,8 +1291,10 @@
           }
         }
         el.aiStatus.textContent = st.statusText;
+        el.aiStatus.title = st.statusText || '';
         if (el.aiLearnNote && st.learningNote) {
           el.aiLearnNote.textContent = st.learningNote;
+          el.aiLearnNote.title = st.learningNote;
         }
         el.aiStartBtn.textContent = st.running ? '⏹ Stop Evolutie' : '▶ Start Evolutie';
         el.aiStartBtn.classList.toggle('pt-btn-danger', st.running);
@@ -1126,11 +1311,92 @@
             : `CP: ${st.bestEver.maxCp}`;
           const gainTxt = st.improvementMs > 0 ? ` (-${(st.improvementMs / 1000).toFixed(3)}s!)` : '';
           el.aiBestFit.textContent = st.bestEver.finished
-            ? `Champion: ${(st.bestEver.finishMs / 1000).toFixed(3)}s${gainTxt}`
-            : `Best: ${st.bestEver.avgSpeedKmh || 0} km/h (${st.bestEver.usefulDist}m)`;
+            ? `${(st.bestEver.finishMs / 1000).toFixed(3)}s${gainTxt}`
+            : `${st.bestEver.avgSpeedKmh || 0} km/h (${st.bestEver.usefulDist}m)`;
+          el.aiBestFit.title = el.aiBestFit.textContent;
         } else {
           el.aiBestCp.textContent = 'CP: 0';
           el.aiBestFit.textContent = 'Best: 0';
+        }
+
+        // Fitness-overzicht: AI gereden tijd vs Wereldrecord (#1 leaderboard)
+        if (el.aiFitTime && el.aiFitWr && el.aiFitDelta) {
+          const wrEntry = st.leaderboard?.topEntries?.[0];
+          const wrMs = wrEntry && wrEntry.frames > 0 ? wrEntry.frames : null;
+
+          if (wrMs) {
+            el.aiFitWr.textContent = `${(wrMs / 1000).toFixed(3)}s`;
+            el.aiFitWr.title = `WR #1: ${wrEntry.nickname || 'Player'} (${(wrMs / 1000).toFixed(3)}s)`;
+          } else {
+            el.aiFitWr.textContent = '--';
+            el.aiFitWr.title = 'Klik op Top 5 of open het track-leaderboard in PolyTrack om het WR te laden';
+          }
+
+          if (st.bestEver && st.bestEver.finished && st.bestEver.finishMs > 0) {
+            const aiMs = st.bestEver.finishMs;
+            el.aiFitTime.textContent = `${(aiMs / 1000).toFixed(3)}s`;
+            el.aiFitTime.style.color = '#4ade80';
+            if (wrMs) {
+              const deltaMs = aiMs - wrMs;
+              el.aiFitDelta.textContent = deltaMs <= 0
+                ? `${(deltaMs / 1000).toFixed(3)}s 🏆`
+                : `+${(deltaMs / 1000).toFixed(3)}s`;
+              el.aiFitDelta.style.color = deltaMs <= 0 ? '#4ade80' : deltaMs < 1000 ? '#facc15' : '#f87171';
+            } else {
+              el.aiFitDelta.textContent = '--';
+              el.aiFitDelta.style.color = '#94a3b8';
+            }
+          } else if (st.bestEver) {
+            const survSec = ((st.bestEver.survivedMs || 0) / 1000).toFixed(1);
+            el.aiFitTime.textContent = `DNF (${survSec}s)`;
+            el.aiFitTime.style.color = '#94a3b8';
+            el.aiFitDelta.textContent = `CP ${st.bestEver.maxCp || 0}`;
+            el.aiFitDelta.style.color = '#60a5fa';
+          } else {
+            el.aiFitTime.textContent = '--';
+            el.aiFitTime.style.color = '#60a5fa';
+            el.aiFitDelta.textContent = '--';
+            el.aiFitDelta.style.color = '#94a3b8';
+          }
+        }
+
+        // Doel-voortgang richting minimumtijd (standaard 21.999s)
+        if (el.aiTargetPct && el.aiTargetBar && el.aiTargetDetail) {
+          const targetSec = Math.max(1, parseFloat(el.aiTargetSec?.value) || 21.999);
+          const targetMs = Math.round(targetSec * 1000);
+          let pct = 0;
+          let detail = 'Nog geen finish — wacht op eerste ronde';
+          let color = '#60a5fa';
+          let barBg = 'linear-gradient(90deg,#3b82f6,#22c55e)';
+
+          if (st.bestEver && st.bestEver.finished && st.bestEver.finishMs > 0) {
+            const finishMs = st.bestEver.finishMs;
+            const diffMs = finishMs - targetMs;
+            if (diffMs <= 0) {
+              pct = 100;
+              detail = `🏆 Doel behaald! ${(finishMs / 1000).toFixed(3)}s (${(diffMs / 1000).toFixed(3)}s onder doel)`;
+              color = '#4ade80';
+              barBg = 'linear-gradient(90deg,#22c55e,#facc15)';
+            } else {
+              pct = Math.max(1, Math.min(99.9, (targetMs / finishMs) * 100));
+              detail = `Beste: ${(finishMs / 1000).toFixed(3)}s • nog +${(diffMs / 1000).toFixed(3)}s te gaan`;
+              color = pct >= 95 ? '#4ade80' : pct >= 80 ? '#facc15' : '#60a5fa';
+            }
+          } else if (st.bestEver) {
+            const tel = clock.getTelemetry?.() || {};
+            const cpTotal = Math.max(1, tel.cpTotal || 3);
+            const cpRatio = Math.min(1, (st.bestEver.maxCp || 0) / (cpTotal + 1));
+            const distBoost = Math.min(0.15, ((st.bestEver.usefulDist || 0) / 1000) * 0.15);
+            pct = Math.min(60, (cpRatio * 0.55 + distBoost) * 100);
+            detail = `CP ${st.bestEver.maxCp || 0}/${cpTotal} (${st.bestEver.usefulDist || 0}m) — nog niet gefinisht`;
+          }
+
+          el.aiTargetPct.textContent = `${pct.toFixed(1)}%`;
+          el.aiTargetPct.style.color = color;
+          el.aiTargetBar.style.width = `${pct.toFixed(1)}%`;
+          el.aiTargetBar.style.background = barBg;
+          el.aiTargetDetail.textContent = detail;
+          el.aiTargetDetail.style.color = pct >= 100 ? '#4ade80' : '#94a3b8';
         }
         const popInp = root.querySelector('#pt-ai-pop');
         const workSel = root.querySelector('#pt-ai-workers');
@@ -1180,6 +1446,11 @@
         evolver.setAiMode(e.target.value);
         el.aiModeSelect.blur();
       });
+
+      if (el.aiTargetSec) {
+        el.aiTargetSec.addEventListener('input', renderAiUi);
+        el.aiTargetSec.addEventListener('change', renderAiUi);
+      }
 
       root.querySelector('#pt-ai-nn-pretrain-btn').addEventListener('click', async (e) => {
         const btn = e.target;
@@ -1238,7 +1509,7 @@
             workerCount: Math.max(1, Math.min(maxCpu, parseInt(root.querySelector('#pt-ai-workers').value, 10) || 4)),
             eliteCount: Math.max(1, Math.min(15, parseInt(root.querySelector('#pt-ai-elites').value, 10) || 4)),
             mutationRate: Math.max(0.01, Math.min(0.5, (parseFloat(root.querySelector('#pt-ai-mut').value) || 14) / 100)),
-            horizonSec: Math.max(3, Math.min(45, parseFloat(root.querySelector('#pt-ai-horizon').value) || 8)),
+            horizonSec: Math.max(3, Math.min(120, parseFloat(root.querySelector('#pt-ai-horizon').value) || 8)),
             autoExtendHorizon: root.querySelector('#pt-ai-autoext').checked,
             autoRespawnLive: root.querySelector('#pt-ai-autorespawn').checked,
             useLeaderboardSeed: root.querySelector('#pt-ai-use-lb').checked,
@@ -1258,6 +1529,13 @@
 
       root.querySelector('#pt-ai-block-upload').addEventListener('change', (e) => {
         clock.setBlockLeaderboardUploads?.(e.target.checked);
+      });
+
+      root.querySelector('#pt-ai-escape-btn').addEventListener('click', (e) => {
+        e.target.blur();
+        if (!evolver.triggerCrashEscape?.()) {
+          alert('Start eerst de evolutie zodat er een Champion is om uit een crash-loop te breken.');
+        }
       });
 
       root.querySelector('#pt-ai-reset-btn').addEventListener('click', () => {

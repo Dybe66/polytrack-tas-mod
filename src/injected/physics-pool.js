@@ -2137,7 +2137,7 @@
   }
 
   // Volledig geïsoleerde 1-shot referentie-worker voor de Heatmap Ghost & NN Imitation Sampling (onderbreekt NOOIT de lopende AI-training!)
-  function evaluateReferenceLocally(carRecording, targetFrames = 45000, extraOpts = {}) {
+  function evaluateReferenceLocally(carRecording, targetFrames = 120000, extraOpts = {}) {
     if (!simCapture.workerUrl || !simCapture.initPayload || !simCapture.trackPayload) {
       return Promise.reject(new Error('Start eerst een track in PolyTrack zodat de baan-fysica is geladen.'));
     }
@@ -2195,7 +2195,7 @@
         __ptHeadlessRunBatch: true,
         batchId: refBatchId,
         trackPayload: simCapture.trackPayload,
-        targetFrames: Math.max(2000, Math.floor(targetFrames || 45000)),
+        targetFrames: Math.max(2000, Math.floor(targetFrames || 120000)),
         crashConfig: {
           launchGraceMs: 2500,
           stuckTimeoutMs: 2500,
@@ -2494,7 +2494,7 @@
     });
   }
 
-  async function evaluateReferenceRecording(carRecording, targetFrames = 45000, extraOpts = {}) {
+  async function evaluateReferenceRecording(carRecording, targetFrames = 120000, extraOpts = {}) {
     if (!carRecording || typeof carRecording !== 'string') {
       throw new Error('Ongeldige recording voor referentie-ghost.');
     }
@@ -2518,7 +2518,7 @@
     });
   }
 
-  async function collectImitationSamples(carRecording, targetFrames = 45000) {
+  async function collectImitationSamples(carRecording, targetFrames = 120000) {
     const summary = await evaluateReferenceRecording(carRecording, targetFrames, { collectImitation: true });
     return {
       summary,

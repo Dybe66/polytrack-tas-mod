@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PolyTrack TAS & Utility Mod Menu",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Uitgebreid client-side TAS & utility mod menu voor PolyTrack met slow-motion, frame-advance, 1-Map Multi-Car WASM AI + 3D Swarm, Auto-Respawn, TAS Timeline Editor, Run Manager en lokale Split Timer.",
   "permissions": [
     "storage",

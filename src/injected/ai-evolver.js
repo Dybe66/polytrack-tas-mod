@@ -15,7 +15,7 @@
     eliteCount: 4, // Behouden als config-compat; learner gebruikt Strict Champion + NES
     mutationRate: 0.14,
     horizonSec: 8.0,
-    maxHorizonSec: 45.0,
+    maxHorizonSec: 120.0,
     autoExtendHorizon: true,
     stuckSpeedThreshold: 10,
     stuckTimeoutMs: 1100,
@@ -688,13 +688,21 @@
     }
 
     const isOob = summary.reason === 'oob';
+    const isCrashReason =
+      summary.reason === 'crashed' ||
+      summary.reason === 'fell' ||
+      summary.reason === 'flipped' ||
+      isOob;
     const penalty =
       (isOob ? 14000 : 0) +
-      (summary.reason === 'fell' ? 4500 : 0) +
-      (summary.reason === 'flipped' ? 3500 : 0) +
-      (summary.reason === 'crashed' ? 2200 : 0) +
-      (summary.heavyHits || 0) * 250 +
+      (summary.reason === 'fell' ? 5500 : 0) +
+      (summary.reason === 'flipped' ? 4500 : 0) +
+      (summary.reason === 'crashed' ? 4500 : 0) +
+      (summary.heavyHits || 0) * 320 +
       Math.min(10000, (summary.offTrackMs || 0) * 4);
+
+    // Overlevingsbonus: een bot die afremt en netjes heel blijft wint van een vol-gas muur-slammer!
+    const survivalBonus = !isCrashReason && summary.reason === 'horizon' ? 3500 : 0;
 
     // Beloon snellere tussentijden bij checkpoints ook als de run nog niet gefinisht is!
     let cpSpeedBonus = 0;
@@ -716,7 +724,8 @@
           cpProgScore +
           cpSpeedBonus +
           onTrackBonus +
-          speedBonus -
+          speedBonus +
+          survivalBonus -
           penalty
         )
       );
@@ -727,6 +736,7 @@
       Math.round(
         (summary.maxCp || 0) * 100000 +
         cpSpeedBonus +
+        survivalBonus +
         (isOob ? 0 : (summary.netDistFromStart || 0) * 35 + (summary.avgSpeedKmh || 0) * 16) -
         penalty
       )
@@ -1650,39 +1660,122 @@
       const sv = steerArr[i] || 0;
       const tv = throttleArr[i] ?? 0.95;
       const steer = sv < -0.32 ? -1 : sv > 0.32 ? 1 : 0;
-      const throttle = tv > 0.15 ? 1 : tv < -0.35 ? -1 : 0;
+      // Ondersteun vol gas (1), coast (0), remmen (-1) én brake-drift W+S (2)
+      let throttle = 1;
+      if (tv < -0.45) throttle = -1;
+      else if (tv < -0.1) throttle = 2;
+      else if (tv < 0.25) throttle = 0;
       genes[i] = { steer, throttle };
     }
     return genes;
   }
 
-  function buildSmoothNoiseVector(geneCount, focusIdx, windowBefore, windowAfter, sigmas) {
+  function buildSmoothNoiseVector(geneCount, focusIdx, windowBefore, windowAfter, sigmas, brakeBoost = 1.0) {
     const dSteer = new Float32Array(geneCount);
     const dThrottle = new Float32Array(geneCount);
     const lo = Math.max(4, focusIdx - windowBefore);
     const hi = Math.min(geneCount - 1, focusIdx + windowAfter);
 
-    // Genereer vloeiende (tijds-gecorreleerde) stuur- en gas-perturbaties in de focus-zone
+    // Genereer vloeiende (tijds-gecorreleerde) stuur- en gas/rem-perturbaties in de focus-zone
     let curS = 0;
     let curT = 0;
     for (let i = lo; i <= hi; i++) {
       const sig = sigmas[i] || 0.7;
       curS = curS * 0.65 + (Math.random() * 2 - 1) * sig;
-      curT = curT * 0.65 + (Math.random() < 0.25 ? (Math.random() * 2 - 1) * 0.55 : 0);
+      const tChance = Math.min(0.65, 0.28 * brakeBoost);
+      const tAmp = Math.min(1.45, 0.65 * brakeBoost);
+      curT = curT * 0.68 + (Math.random() < tChance ? (Math.random() * 2 - 1) * tAmp : 0);
       dSteer[i] = curS;
       dThrottle[i] = curT;
     }
     return { dSteer, dThrottle, lo, hi };
   }
 
+  // Expliciete Crash-Backtrack & Rem/Drift-Ontsnapping voor lastige bochten (zoals Mount Eridanus!)
+  function buildCrashEscapeCandidate(champGenes, geneCount, crashIdx, stag) {
+    const g = new Array(geneCount);
+    for (let i = 0; i < geneCount; i++) {
+      const src = champGenes[i];
+      g[i] = src ? { steer: src.steer, throttle: src.throttle } : { steer: 0, throttle: 1 };
+    }
+
+    // Hoe langer de stagnatie, hoe verder we terugstappen vóór de muur (tot 7.5s terug!)
+    const maxBackGenes = stag >= 14 ? 150 : stag >= 8 ? 105 : stag >= 4 ? 70 : 42;
+    const minBackGenes = stag >= 10 ? 28 : 14;
+    const backGenes = minBackGenes + Math.floor(Math.random() * Math.max(10, maxBackGenes - minBackGenes));
+    const startIdx = Math.max(4, crashIdx - backGenes);
+
+    const maneuverType = Math.floor(Math.random() * 4);
+    const turnDir = Math.random() < 0.5 ? -1 : 1;
+    const brakeLen = 6 + Math.floor(Math.random() * (stag >= 8 ? 22 : 14)); // 300ms .. 1400ms
+    const turnLen = 12 + Math.floor(Math.random() * 34); // 600ms .. 2300ms
+
+    if (maneuverType === 0) {
+      // 1. Vroeg vol remmen (S) + insturen -> daarna weer vol gas de bocht uit
+      for (let i = startIdx; i < Math.min(geneCount, startIdx + brakeLen); i++) {
+        g[i].throttle = -1;
+        if (i >= startIdx + Math.floor(brakeLen * 0.25)) g[i].steer = turnDir;
+      }
+      for (let i = startIdx + brakeLen; i < Math.min(geneCount, startIdx + brakeLen + turnLen); i++) {
+        g[i].throttle = 1;
+        g[i].steer = turnDir;
+      }
+    } else if (maneuverType === 1) {
+      // 2. Brake-Drift (W+S = 2) + hard insturen (TrackMania/PolyTrack drift!)
+      for (let i = startIdx; i < Math.min(geneCount, startIdx + brakeLen); i++) {
+        g[i].throttle = 2;
+        g[i].steer = turnDir;
+      }
+      for (let i = startIdx + brakeLen; i < Math.min(geneCount, startIdx + brakeLen + turnLen); i++) {
+        g[i].throttle = 1;
+        g[i].steer = i < startIdx + brakeLen + Math.floor(turnLen * 0.6) ? turnDir : 0;
+      }
+    } else if (maneuverType === 2) {
+      // 3. Vroeg gas loslaten (coast) + vloeiende wijde bocht
+      for (let i = startIdx; i < Math.min(geneCount, startIdx + brakeLen + 4); i++) {
+        g[i].throttle = 0;
+        g[i].steer = turnDir;
+      }
+      for (let i = startIdx + brakeLen + 4; i < Math.min(geneCount, startIdx + brakeLen + turnLen + 6); i++) {
+        g[i].throttle = 1;
+        g[i].steer = turnDir;
+      }
+    } else {
+      // 4. Diepe lijn-reset vanaf startIdx: compleet nieuwe aanrijdlijn voor de voorafgaande bocht!
+      let curDir = turnDir;
+      let segRem = 6 + Math.floor(Math.random() * 16);
+      const resetEnd = Math.min(geneCount, crashIdx + 45);
+      for (let i = startIdx; i < resetEnd; i++) {
+        if (--segRem <= 0) {
+          curDir = [-1, 0, 1][Math.floor(Math.random() * 3)];
+          segRem = 6 + Math.floor(Math.random() * 18);
+        }
+        const rT = Math.random();
+        const thr = i < startIdx + 14 && rT < 0.45 ? (rT < 0.22 ? -1 : 0) : (rT < 0.8 ? 1 : rT < 0.92 ? 0 : 2);
+        g[i].steer = curDir;
+        g[i].throttle = thr;
+      }
+    }
+
+    return makeCandidate({
+      genes: g,
+      rawTransitions: genesToTransitions(g, STEP_MS),
+      meta: { role: 'crash-escape', startIdx, maneuverType },
+    });
+  }
+
   function buildFrontierNesGeneration(popSize, geneCount) {
     ensureFrontierPolicyLength(geneCount);
     const champ = state.bestEver;
+    const stag = state.stagnationGens || 0;
 
-    // Bepaal het exacte leer-frontier: vlak vóór het crash-punt van de Champion!
-    const frontierMs = champ
-      ? (champ.crashTimeMs != null ? Math.max(400, champ.crashTimeMs - 400) : Math.max(400, champ.survivedMs - 300))
+    // Progressieve backtracking: hoe langer we vastzitten, hoe verder vóór de crash we zoeken!
+    const rawCrashMs = champ
+      ? (champ.crashTimeMs != null ? champ.crashTimeMs : champ.survivedMs)
       : 1200;
+    const backtrackOffsetMs = stag >= 12 ? 2200 : stag >= 6 ? 1300 : stag >= 3 ? 800 : 400;
+    const frontierMs = Math.max(400, rawCrashMs - backtrackOffsetMs);
+    const crashIdx = Math.max(4, Math.min(geneCount - 1, Math.floor(rawCrashMs / STEP_MS)));
     const focusIdx = Math.max(4, Math.min(geneCount - 1, Math.floor(frontierMs / STEP_MS)));
 
     const pop = [];
@@ -1713,18 +1806,30 @@
       }));
     }
 
-    // Antithetische NES (+ε en -ε) paren rondom het crash-frontier
+    // Expliciete Crash-Escape / Rem- & Drift-Ontsnappingsbots zodra er stagnatie is (of crash op moeilijke bocht)
+    if (champ && !champ.finished && stag >= 2) {
+      const escapeRatio = stag >= 10 ? 0.45 : stag >= 5 ? 0.35 : 0.25;
+      const escapeSlots = Math.min(popSize - pop.length - 4, Math.max(3, Math.floor(popSize * escapeRatio)));
+      for (let e = 0; e < escapeSlots && pop.length < popSize; e++) {
+        pop.push(buildCrashEscapeCandidate(champ.genes, geneCount, crashIdx, stag));
+      }
+    }
+
+    // Antithetische NES (+ε en -ε) paren rondom het progressief teruggeschoven crash-frontier
+    const brakeBoost = stag >= 8 ? 2.2 : stag >= 3 ? 1.5 : 1.0;
+    const extraBack = stag >= 10 ? 75 : stag >= 5 ? 45 : stag >= 2 ? 20 : 0;
     const pairsNeeded = Math.floor((popSize - pop.length) / 2);
     for (let p = 0; p < pairsNeeded; p++) {
-      const wide = p >= Math.floor(pairsNeeded * 0.7);
-      const winBefore = wide ? 36 : 18;
-      const winAfter = wide ? 24 : 14;
+      const wide = p >= Math.floor(pairsNeeded * 0.55);
+      const winBefore = (wide ? 42 : 22) + extraBack;
+      const winAfter = wide ? 34 : 18;
       const { dSteer, dThrottle, lo, hi } = buildSmoothNoiseVector(
         geneCount,
         focusIdx,
         winBefore,
         winAfter,
-        learner.stepSigma
+        learner.stepSigma,
+        brakeBoost
       );
 
       const sPos = new Float32Array(geneCount);
@@ -1837,15 +1942,22 @@
       }
     } else {
       state.stagnationGens++;
-      const fIdx = Math.min(
-        geneCount - 1,
-        Math.floor(((state.bestEver?.crashTimeMs || state.bestEver?.survivedMs || 1500) - 400) / STEP_MS)
-      );
-      // Verhoog verkenning op het crash-punt bij stagnatie
-      for (let i = Math.max(4, fIdx - 14); i <= Math.min(geneCount - 1, fIdx + 10); i++) {
-        learner.stepSigma[i] = Math.min(1.25, (learner.stepSigma[i] || 0.75) * 1.12);
+      const crashMs = state.bestEver?.crashTimeMs || state.bestEver?.survivedMs || 1500;
+      const backSec = Math.min(6.5, 0.8 + state.stagnationGens * 0.35);
+      const backLo = Math.max(4, Math.floor((crashMs - backSec * 1000) / STEP_MS));
+      const fIdx = Math.min(geneCount - 1, Math.floor(crashMs / STEP_MS));
+      // Verhoog verkenning progressief steeds verder vóór het crash-punt bij stagnatie!
+      for (let i = backLo; i <= Math.min(geneCount - 1, fIdx + 12); i++) {
+        learner.stepSigma[i] = Math.min(1.45, (learner.stepSigma[i] || 0.75) * 1.12);
       }
-      state.learningNote = `Champion behouden (${state.bestEver?.usefulDist || 0}m) • NES verkent breder rond ${((fIdx * STEP_MS) / 1000).toFixed(1)}s`;
+      // Bij zware stagnatie: ontspan throttleMean in de remzone vóór de muur zodat bots écht durven remmen!
+      if (state.stagnationGens >= 4 && state.stagnationGens % 3 === 0) {
+        const brakeStart = Math.max(4, fIdx - Math.min(80, 16 + state.stagnationGens * 3));
+        for (let i = brakeStart; i <= fIdx; i++) {
+          learner.throttleMean[i] = Math.max(-0.2, (learner.throttleMean[i] ?? 0.95) - 0.18);
+        }
+      }
+      state.learningNote = `🔓 Crash-Escape (stag ${state.stagnationGens}) • Rem/Backtrack -${backSec.toFixed(1)}s vóór ${(crashMs / 1000).toFixed(1)}s`;
     }
   }
 
@@ -2365,7 +2477,7 @@
         const progressReady =
           !state.bestEver.finished &&
           (state.bestEver.maxCp >= 1 || state.bestEver.usefulDist >= 60) &&
-          state.stagnationGens >= 12;
+          state.stagnationGens >= 24;
         if (finishedReady || progressReady) {
           hybridHandedOffToNn = true;
           await handoffPrecisionToNn(true);
@@ -2975,7 +3087,13 @@
   function loadBestIntoEditor() {
     if (!state.bestEver) return false;
     const events = genomeToTasEvents(state.bestEver);
-    core.importEvents(events);
+    if (Array.isArray(state.bestEver.rawTransitions) && state.bestEver.rawTransitions.length > 0) {
+      core.state.lastImportTransitionsMs = state.bestEver.rawTransitions.map((t) => ({ ...t }));
+      core.state.lastImportDurationMs = state.bestEver.finishMs || state.bestEver.survivedMs || 0;
+      core.importEvents(events, true);
+    } else {
+      core.importEvents(events);
+    }
     return true;
   }
 
@@ -3215,6 +3333,54 @@
     };
   }
 
+  function triggerCrashEscape() {
+    const champ = state.bestEver;
+    if (!champ) return false;
+
+    const crashMs = champ.crashTimeMs || champ.survivedMs || (config.horizonSec * 1000);
+    // Zorg voor genoeg horizon ná de muur zodat bots die overleven echt door kunnen rijden!
+    const neededSec = Math.min(config.maxHorizonSec, Math.max(config.horizonSec, Math.ceil((crashMs + 8000) / 1000)));
+    config.horizonSec = neededSec;
+    const geneCount = Math.ceil((config.horizonSec * 1000) / STEP_MS);
+
+    if (state.learningMode === 'nn-closed-loop' && nnSession) {
+      // Als we vastzitten in NN op een muur: converteer de Champion naar Frontier Crash-Escape
+      // (tenzij de gebruiker puur NN wil forceren; bij hybrid of crash schakelen we slim naar backtrack!)
+      if (!champ.finished && champ.rawTransitions && champ.rawTransitions.length > 1) {
+        const genes = transitionsToGenes(champ.rawTransitions, Math.max(crashMs + 6000, config.horizonSec * 1000));
+        champ.genes = genes;
+        ensureFrontierPolicyLength(geneCount);
+        for (let i = 0; i < Math.min(geneCount, genes.length); i++) {
+          learner.steerMean[i] = genes[i].steer;
+          learner.throttleMean[i] = genes[i].throttle === 2 ? -0.25 : genes[i].throttle;
+          learner.steerVel[i] = 0;
+          learner.throttleVel[i] = 0;
+        }
+        state.learningMode = 'frontier-nes';
+        hybridHandedOffToNn = false;
+      } else {
+        // Pure NN escape burst: verhoog sigma en schud rem-/stuur-bias wakker
+        nnSession.sigma = 0.26;
+        nnSession.stagnation = Math.max(nnSession.stagnation, 8);
+      }
+    }
+
+    // Activeer diepe Crash-Backtrack (remmen, brake-drift, coast & andere aanrijdlijn 1.5s-6.5s vóór de muur!)
+    state.stagnationGens = Math.max(state.stagnationGens + 5, 9);
+    const fIdx = Math.min(geneCount - 1, Math.floor(crashMs / STEP_MS));
+    ensureFrontierPolicyLength(geneCount);
+    for (let i = Math.max(4, fIdx - 110); i <= Math.min(geneCount - 1, fIdx + 20); i++) {
+      learner.stepSigma[i] = 1.35;
+      if (i >= fIdx - 60 && i <= fIdx) {
+        learner.throttleMean[i] = Math.min(learner.throttleMean[i] ?? 0.95, 0.2);
+      }
+    }
+
+    state.learningNote = `🔓 Crash-Escape actief! Horizon=${config.horizonSec}s • Diepe rem/drift backtrack vóór ${(crashMs / 1000).toFixed(1)}s`;
+    emit('mode');
+    return true;
+  }
+
   ns.evolverInitialized = true;
   ns.evolver = {
     config,
@@ -3223,6 +3389,7 @@
     startEvolution,
     stopEvolution,
     resetEvolution,
+    triggerCrashEscape,
     seedFromHumanLap,
     seedFromEditor,
     seedFromImportedTransitions,

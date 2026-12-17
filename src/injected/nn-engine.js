@@ -295,6 +295,28 @@
       });
     }
 
+    // Bij hardnekkige stagnatie (>= 6 gens): voeg extra Brake/Steer Escape Explorers toe!
+    if (session.stagnation >= 6 && popSize >= 10) {
+      const escapeCount = Math.min(4, Math.floor(popSize * 0.14));
+      const bigSig = Math.min(0.42, sig * 2.15);
+      for (let k = 0; k < escapeCount && candidates.length < popSize; k++) {
+        const w = new Float32Array(TOTAL_WEIGHTS);
+        for (let i = 0; i < TOTAL_WEIGHTS; i++) {
+          w[i] = session.bestWeights[i] + randn() * bigSig;
+        }
+        // Duw rem/brake-drift bias (OFF_B3 + 2) en throttle bias (OFF_B3 + 0) gericht open voor scherpe bochten
+        w[OFF_B3 + 0] -= 0.25 + Math.random() * 0.45;
+        w[OFF_B3 + 2] += 0.35 + Math.random() * 0.55;
+        candidates.push({
+          weights: w,
+          role: 'nn-escape',
+          sign: 0,
+          eps: null,
+          sigmaUsed: bigSig,
+        });
+      }
+    }
+
     // Overige bots: Antithetische (+ε / -ε) OpenAI-ES paren rondom session.mean!
     const anchor = session.stagnation >= 4 && !hasPretrained ? session.bestWeights : session.mean;
     while (candidates.length + 1 < popSize) {
@@ -419,8 +441,8 @@
     } else {
       session.stagnation++;
       if (session.stagnation % 5 === 0) {
-        // Ontsnap uit plateau: verhoog exploratie-sigma weer iets en anker rond bestWeights
-        session.sigma = Math.min(0.24, session.sigma * 1.18);
+        // Ontsnap uit plateau: verhoog exploratie-sigma sterker (tot 0.34) en anker rond bestWeights
+        session.sigma = Math.min(0.34, session.sigma * 1.24);
         for (let p = 0; p < TOTAL_WEIGHTS; p++) {
           session.mean[p] = session.mean[p] * 0.5 + session.bestWeights[p] * 0.5;
         }

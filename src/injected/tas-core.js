@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   'use strict';
 
   const ns = window.__PolyTrackTAS;
@@ -17,10 +17,10 @@
     ['KeyA', { label: 'A', key: 'a', keyCode: 65 }],
     ['KeyS', { label: 'S', key: 's', keyCode: 83 }],
     ['KeyD', { label: 'D', key: 'd', keyCode: 68 }],
-    ['ArrowUp', { label: '↑', key: 'ArrowUp', keyCode: 38 }],
-    ['ArrowDown', { label: '↓', key: 'ArrowDown', keyCode: 40 }],
-    ['ArrowLeft', { label: '←', key: 'ArrowLeft', keyCode: 37 }],
-    ['ArrowRight', { label: '→', key: 'ArrowRight', keyCode: 39 }],
+    ['ArrowUp', { label: 'â†‘', key: 'ArrowUp', keyCode: 38 }],
+    ['ArrowDown', { label: 'â†“', key: 'ArrowDown', keyCode: 40 }],
+    ['ArrowLeft', { label: 'â†', key: 'ArrowLeft', keyCode: 37 }],
+    ['ArrowRight', { label: 'â†’', key: 'ArrowRight', keyCode: 39 }],
     ['Space', { label: 'SPACE', key: ' ', keyCode: 32 }],
     ['KeyR', { label: 'R', key: 'r', keyCode: 82 }],
     ['KeyT', { label: 'T', key: 't', keyCode: 84 }],
@@ -296,7 +296,799 @@
     coreState.tasEvents = [];
     coreState.lastImportTransitionsMs = null;
     coreState.lastImportDurationMs = 0;
+    coreState.lastSmoothBackup = null;
     emit('tas');
+  }
+
+  // =========================================================================
+  // INPUT SMOOTHER (VERWIJDER 1-FRAME RUIS & MICRO-TAPS, DICHT MICRO-GAPS)
+  // =========================================================================
+  function smoothTransitionsMs(transitions, totalDurationMs, opts = {}) {
+    const rawHold = Number(opts.minHoldMs);
+    const rawGap = Number(opts.minGapMs);
+    const minHoldMs = Math.max(0, Math.min(500, Number.isFinite(rawHold) ? rawHold : 35));
+    const minGapMs = Math.max(0, Math.min(500, Number.isFinite(rawGap) ? rawGap : 30));
+    const sorted = [...(transitions || [])].sort((a, b) => a.frame - b.frame);
+    if (sorted.length === 0) return [];
+
+    const endTime = Math.max(
+      totalDurationMs || 0,
+      sorted[sorted.length - 1].frame + 50
+    );
+
+    const channels = [1, 2, 4, 8]; // W, D, S, A
+    const cleanIntervalsByBit = new Map();
+
+    for (const bit of channels) {
+      // 1. Extraheer [start, end] intervallen per toets
+      const raw = [];
+      let downAt = null;
+      for (const tr of sorted) {
+        const isOn = !!(tr.bits & bit);
+        if (isOn && downAt === null) {
+          downAt = tr.frame;
+        } else if (!isOn && downAt !== null) {
+          raw.push({ start: downAt, end: tr.frame });
+          downAt = null;
+        }
+      }
+      if (downAt !== null) {
+        raw.push({ start: downAt, end: endTime, openEnded: true });
+      }
+
+      // 2. Dicht korte loslaat-gaatjes (micro-gaps / PWM-geflikker) eerst
+      const merged = [];
+      for (const iv of raw) {
+        if (merged.length > 0 && iv.start - merged[merged.length - 1].end <= minGapMs) {
+          merged[merged.length - 1].end = iv.end;
+          merged[merged.length - 1].openEnded = Boolean(iv.openEnded);
+        } else {
+          merged.push({ ...iv });
+        }
+      }
+
+      // 3. Verwijder resterende korte 1-frame / micro-taps korter dan minHoldMs
+      const filtered = merged.filter((iv) => iv.openEnded || (iv.end - iv.start) >= minHoldMs);
+      cleanIntervalsByBit.set(bit, filtered);
+    }
+
+    // 4. Bouw schone 1000Hz transitions terug op uit de opgeschoonde intervallen
+    const changePoints = new Map(); // frameMs -> [{ bit, on }]
+    const addChange = (f, bit, on) => {
+      const frame = Math.max(0, Math.round(f));
+      if (!changePoints.has(frame)) changePoints.set(frame, []);
+      changePoints.get(frame).push({ bit, on });
+    };
+
+    for (const [bit, intervals] of cleanIntervalsByBit.entries()) {
+      for (const iv of intervals) {
+        addChange(iv.start, bit, true);
+        if (!iv.openEnded) {
+          addChange(iv.end, bit, false);
+        }
+      }
+    }
+
+    const frames = Array.from(changePoints.keys()).sort((a, b) => a - b);
+    const out = [];
+    let bits = 0;
+    for (const f of frames) {
+      let nextBits = bits;
+      for (const ch of changePoints.get(f)) {
+        nextBits = ch.on ? (nextBits | ch.bit) : (nextBits & ~ch.bit);
+      }
+      if (nextBits !== bits || (out.length === 0 && nextBits !== 0)) {
+        out.push({ frame: f, bits: nextBits });
+        bits = nextBits;
+      }
+    }
+    return out;
+  }
+
+  // =========================================================================
+  // PHYSICS-GEVERIFIEERDE LOSSLESS INPUT SMOOTHER (1000Hz WASM)
+  // Vervangt 1-frame PWM-geflikker, micro-gaps en micro-taps door strakke
+  // inputs met impulsbehoud en verifieert ELKE stap in 1000Hz WASM zodat
+  // de run gegarandeerd blijft finishen binnen maxLossMs (standaard 0ms!).
+  // =========================================================================
+  let smoothCancelled = false;
+
+  function transitionsToChannelIntervals(transitions, endTime) {
+    const sorted = [...(transitions || [])].sort((a, b) => a.frame - b.frame);
+    const channels = [1, 2, 4, 8]; // W, D, S, A
+    const map = new Map();
+    for (const bit of channels) {
+      const list = [];
+      let downAt = null;
+      for (const tr of sorted) {
+        const isOn = !!(tr.bits & bit);
+        if (isOn && downAt === null) {
+          downAt = tr.frame;
+        } else if (!isOn && downAt !== null) {
+          if (tr.frame > downAt) {
+            list.push({ start: downAt, end: tr.frame, openEnded: false });
+          }
+          downAt = null;
+        }
+      }
+      if (downAt !== null) {
+        list.push({ start: downAt, end: Math.max(downAt + 10, endTime), openEnded: true });
+      }
+      map.set(bit, list);
+    }
+    return map;
+  }
+
+  function cloneChannelMap(chanMap) {
+    const out = new Map();
+    for (const [bit, list] of chanMap.entries()) {
+      out.set(bit, list.map((iv) => ({ start: iv.start, end: iv.end, openEnded: Boolean(iv.openEnded) })));
+    }
+    return out;
+  }
+
+  function normalizeChannelIntervals(list) {
+    const sorted = list
+      .filter((iv) => iv.openEnded || iv.end > iv.start)
+      .map((iv) => ({
+        start: Math.max(0, Math.round(iv.start)),
+        end: Math.max(0, Math.round(iv.end)),
+        openEnded: Boolean(iv.openEnded),
+      }))
+      .sort((a, b) => a.start - b.start);
+
+    const merged = [];
+    for (const iv of sorted) {
+      if (!iv.openEnded && iv.end <= iv.start) continue;
+      if (merged.length > 0 && iv.start <= merged[merged.length - 1].end) {
+        merged[merged.length - 1].end = Math.max(merged[merged.length - 1].end, iv.end);
+        merged[merged.length - 1].openEnded = merged[merged.length - 1].openEnded || iv.openEnded;
+      } else {
+        merged.push(iv);
+      }
+    }
+    return merged;
+  }
+
+  function channelMapToTransitionsMs(chanMap) {
+    const changePoints = new Map();
+    const addChange = (f, bit, on) => {
+      const frame = Math.max(0, Math.round(f));
+      if (!changePoints.has(frame)) changePoints.set(frame, []);
+      changePoints.get(frame).push({ bit, on });
+    };
+
+    for (const [bit, rawList] of chanMap.entries()) {
+      const list = normalizeChannelIntervals(rawList);
+      for (const iv of list) {
+        addChange(iv.start, bit, true);
+        if (!iv.openEnded) addChange(iv.end, bit, false);
+      }
+    }
+
+    const frames = Array.from(changePoints.keys()).sort((a, b) => a - b);
+    const out = [];
+    let bits = 0;
+    for (const f of frames) {
+      let nextBits = bits;
+      for (const ch of changePoints.get(f)) {
+        nextBits = ch.on ? (nextBits | ch.bit) : (nextBits & ~ch.bit);
+      }
+      if (nextBits !== bits || (out.length === 0 && nextBits !== 0)) {
+        out.push({ frame: f, bits: nextBits });
+        bits = nextBits;
+      }
+    }
+    return out;
+  }
+
+  function countNoisyIssues(chanMap, minHoldMs, minGapMs) {
+    let issues = 0;
+    let totalIntervals = 0;
+    for (const list of chanMap.values()) {
+      totalIntervals += list.length;
+      for (let i = 0; i < list.length; i++) {
+        const iv = list[i];
+        if (!iv.openEnded && (iv.end - iv.start) < minHoldMs) issues++;
+        if (i > 0 && (iv.start - list[i - 1].end) <= minGapMs) issues++;
+      }
+    }
+    return { issues, totalIntervals };
+  }
+
+  function findNoisyClusters(chanMap, minHoldMs, minGapMs) {
+    const clusters = [];
+    for (const [bit, list] of chanMap.entries()) {
+      let i = 0;
+      while (i < list.length) {
+        let j = i;
+        let hasShortHold = !list[i].openEnded && (list[i].end - list[i].start) < minHoldMs;
+        let hasShortGap = false;
+
+        // Groepeer aaneengesloten micro-gaps en micro-taps op hetzelfde kanaal (PWM-clusters)
+        while (j + 1 < list.length) {
+          const gap = list[j + 1].start - list[j].end;
+          const nextShort = !list[j + 1].openEnded && (list[j + 1].end - list[j + 1].start) < minHoldMs;
+          if (gap <= minGapMs || (hasShortHold && nextShort && gap <= Math.max(minGapMs * 2, 65))) {
+            if (gap <= minGapMs) hasShortGap = true;
+            if (nextShort) hasShortHold = true;
+            j++;
+          } else {
+            break;
+          }
+        }
+
+        if (hasShortHold || hasShortGap) {
+          clusters.push({
+            bit,
+            startIdx: i,
+            endIdx: j,
+            tStart: list[i].start,
+            tEnd: list[j].end,
+          });
+        }
+        i = j + 1;
+      }
+    }
+    // Chronologisch verwerken zodat vroege bochten eerst netjes liggen
+    clusters.sort((a, b) => a.tStart - b.tStart);
+    return clusters;
+  }
+
+  function buildClusterCandidates(chanMap, cluster, minHoldMs) {
+    const { bit, startIdx, endIdx } = cluster;
+    const list = chanMap.get(bit) || [];
+    const slice = list.slice(startIdx, endIdx + 1);
+    if (slice.length === 0) return [];
+
+    const hasOpenEnd = slice.some((iv) => iv.openEnded);
+    const spanStart = slice[0].start;
+    const spanEnd = slice[slice.length - 1].end;
+
+    // Totale ON-tijd (stuur-impuls) en gewogen zwaartepunt in tijd
+    let totalOn = 0;
+    let weightedMidSum = 0;
+    for (const iv of slice) {
+      const dur = Math.max(1, iv.end - iv.start);
+      totalOn += dur;
+      weightedMidSum += ((iv.start + iv.end) / 2) * dur;
+    }
+    const centerMs = totalOn > 0 ? weightedMidSum / totalOn : (spanStart + spanEnd) / 2;
+
+    const candidates = [];
+    const seen = new Set();
+
+    const addMapVariant = (newMap, label) => {
+      const transitions = channelMapToTransitionsMs(newMap);
+      const sig = transitions.map((t) => `${t.frame}:${t.bits}`).join(',');
+      if (seen.has(sig)) return;
+      seen.add(sig);
+      candidates.push({ chanMap: newMap, transitions, label });
+    };
+
+    const replaceSliceWith = (replacementIntervals, label) => {
+      const nextMap = cloneChannelMap(chanMap);
+      const nextList = nextMap.get(bit);
+      nextList.splice(startIdx, endIdx - startIdx + 1, ...replacementIntervals);
+      nextMap.set(bit, normalizeChannelIntervals(nextList));
+      addMapVariant(nextMap, label);
+    };
+
+    // 1. Volledige verwijdering (vooral sterk bij korte geÃ¯soleerde 1-frame ruis-tikjes)
+    if (!hasOpenEnd && totalOn < Math.max(minHoldMs * 1.6, 55)) {
+      replaceSliceWith([], 'delete');
+    }
+
+    // 2. EÃ©n strakke hold met exact impulsbehoud + fijne timing/duur-compensaties
+    const targetDurBase = Math.max(minHoldMs, Math.round(totalOn));
+    if (hasOpenEnd) {
+      replaceSliceWith([{ start: spanStart, end: spanEnd, openEnded: true }], 'merge-open');
+      for (const shift of [-12, -5, 5, 12, 22]) {
+        replaceSliceWith(
+          [{ start: Math.max(0, spanStart + shift), end: spanEnd, openEnded: true }],
+          `merge-open-s${shift}`
+        );
+      }
+    } else {
+      // Volledige span merge (dicht micro-gaps)
+      if (slice.length > 1) {
+        replaceSliceWith([{ start: spanStart, end: spanEnd, openEnded: false }], 'merge-full');
+      }
+
+      // Impuls-behoudend rond zwaartepunt (center of mass)
+      const durOffsets = totalOn >= minHoldMs ? [0, -8, 8, -16, 16] : [0, 8, 18];
+      const shiftOffsets = [0, -10, 10, -22, 22];
+
+      for (const dOff of durOffsets) {
+        const d = Math.max(minHoldMs, targetDurBase + dOff);
+        for (const sOff of shiftOffsets) {
+          // Beperk tot meest waardevolle combinaties (max ~14 varianten)
+          if (dOff !== 0 && Math.abs(sOff) > 10) continue;
+          const st = Math.max(0, Math.round(centerMs - d / 2 + sOff));
+          replaceSliceWith([{ start: st, end: st + d, openEnded: false }], `com-d${dOff}-s${sOff}`);
+        }
+      }
+
+      // Start-aligned en end-aligned impulsbehoud
+      replaceSliceWith(
+        [{ start: spanStart, end: spanStart + targetDurBase, openEnded: false }],
+        'imp-start'
+      );
+      replaceSliceWith(
+        [{ start: Math.max(0, spanEnd - targetDurBase), end: spanEnd, openEnded: false }],
+        'imp-end'
+      );
+
+      // 3. Absorptie in naburige hold op hetzelfde kanaal (voor losse micro-taps vlak voor/na een bocht)
+      if (totalOn < minHoldMs * 1.4) {
+        if (startIdx > 0 && (spanStart - list[startIdx - 1].end) <= 350) {
+          for (const mult of [0.6, 1.0, 1.35]) {
+            const nextMap = cloneChannelMap(chanMap);
+            const nextList = nextMap.get(bit);
+            nextList[startIdx - 1].end += Math.round(totalOn * mult);
+            nextList.splice(startIdx, endIdx - startIdx + 1);
+            nextMap.set(bit, normalizeChannelIntervals(nextList));
+            addMapVariant(nextMap, `absorb-prev-${mult}`);
+          }
+        }
+        if (endIdx + 1 < list.length && (list[endIdx + 1].start - spanEnd) <= 350) {
+          for (const mult of [0.6, 1.0, 1.35]) {
+            const nextMap = cloneChannelMap(chanMap);
+            const nextList = nextMap.get(bit);
+            nextList[endIdx + 1].start = Math.max(0, nextList[endIdx + 1].start - Math.round(totalOn * mult));
+            nextList.splice(startIdx, endIdx - startIdx + 1);
+            nextMap.set(bit, normalizeChannelIntervals(nextList));
+            addMapVariant(nextMap, `absorb-next-${mult}`);
+          }
+        }
+
+        // 4. Tegenstuur-trim: verwijder korte counter-tap en verkort voorafgaande tegengestelde stuurbeweging
+        const oppBit = bit === 2 ? 8 : bit === 8 ? 2 : 0;
+        if (oppBit) {
+          const oppList = chanMap.get(oppBit) || [];
+          const prevOppIdx = oppList.findIndex(
+            (iv) => !iv.openEnded && iv.end <= spanStart + 30 && (spanStart - iv.end) <= 280 && (iv.end - iv.start) > totalOn + minHoldMs
+          );
+          if (prevOppIdx >= 0) {
+            for (const mult of [0.7, 1.0, 1.3]) {
+              const nextMap = cloneChannelMap(chanMap);
+              const nextList = nextMap.get(bit);
+              nextList.splice(startIdx, endIdx - startIdx + 1);
+              nextMap.set(bit, normalizeChannelIntervals(nextList));
+              const nextOpp = nextMap.get(oppBit);
+              nextOpp[prevOppIdx].end -= Math.round(totalOn * mult);
+              nextMap.set(oppBit, normalizeChannelIntervals(nextOpp));
+              addMapVariant(nextMap, `trim-opp-${mult}`);
+            }
+          }
+        }
+      }
+    }
+
+    return candidates.slice(0, 18);
+  }
+
+  function buildNextTurnCompensationCandidates(baseCandMap, afterMs, minHoldMs) {
+    // Zoek de eerstvolgende stuurbeweging (A of D) binnen 1800ms na de opgeschoonde plek
+    let targetBit = 0;
+    let targetIdx = -1;
+    let earliestStart = Infinity;
+
+    for (const bit of [2, 8]) {
+      const list = baseCandMap.get(bit) || [];
+      for (let i = 0; i < list.length; i++) {
+        if (!list[i].openEnded && list[i].start > afterMs + 15 && list[i].start < afterMs + 1800) {
+          if (list[i].start < earliestStart) {
+            earliestStart = list[i].start;
+            targetBit = bit;
+            targetIdx = i;
+          }
+          break;
+        }
+      }
+    }
+
+    if (!targetBit || targetIdx < 0) return [];
+
+    const out = [];
+    const seen = new Set();
+    const tweaks = [
+      { ds: -10, de: -10 }, { ds: 10, de: 10 },
+      { ds: -22, de: -22 }, { ds: 22, de: 22 },
+      { ds: -12, de: 0 }, { ds: 12, de: 0 },
+      { ds: 0, de: -12 }, { ds: 0, de: 12 },
+      { ds: -25, de: 0 }, { ds: 0, de: 25 },
+      { ds: 0, de: -25 }, { ds: 25, de: 0 },
+    ];
+
+    for (const tw of tweaks) {
+      const nextMap = cloneChannelMap(baseCandMap);
+      const list = nextMap.get(targetBit);
+      const iv = list[targetIdx];
+      const nsStart = Math.max(0, iv.start + tw.ds);
+      const nsEnd = Math.max(nsStart + minHoldMs, iv.end + tw.de);
+      iv.start = nsStart;
+      iv.end = nsEnd;
+      nextMap.set(targetBit, normalizeChannelIntervals(list));
+      const transitions = channelMapToTransitionsMs(nextMap);
+      const sig = transitions.map((t) => `${t.frame}:${t.bits}`).join(',');
+      if (!seen.has(sig)) {
+        seen.add(sig);
+        out.push({ chanMap: nextMap, transitions, label: `comp(${tw.ds},${tw.de})` });
+      }
+    }
+    return out;
+  }
+
+  function scoreNonFinishSummary(s) {
+    if (!s) return 0;
+    return (
+      (s.maxCp || 0) * 100000 +
+      Math.min(75000, Math.max(0, s.cpProgress || 0) * 320) +
+      Math.min(12000, (s.onTrackDist || 0) * 8)
+    );
+  }
+
+  function applySmoothedResultToEditor(smoothedTrans, durationMs) {
+    const targetFps = clock.state.fixedFps || 60;
+    const ratio = targetFps / 1000;
+    const timelineForEditor = smoothedTrans.map((t) => ({
+      frame: Math.max(0, Math.round(t.frame * ratio)),
+      bits: t.bits,
+    }));
+    const newEditorEvents = stateTimelineToEvents(timelineForEditor);
+    const extraEvents = coreState.tasEvents
+      .filter((e) => !KEY_BIT[e.code])
+      .map(({ frame, type, code, key, keyCode }) => ({ frame, type, code, key, keyCode }));
+    const mergedEvents = [...newEditorEvents, ...extraEvents].sort((a, b) => a.frame - b.frame);
+
+    coreState.lastImportTransitionsMs = smoothedTrans;
+    coreState.lastImportDurationMs = durationMs;
+    importEvents(mergedEvents, true);
+  }
+
+  function cancelSmooth() {
+    smoothCancelled = true;
+    ns.physicsPool?.cancelAll?.();
+  }
+
+  async function smoothCurrentTasVerified(opts = {}) {
+    const rawHold = Number(opts.minHoldMs);
+    const rawGap = Number(opts.minGapMs);
+    const rawLoss = Number(opts.maxLossMs);
+    const minHoldMs = Math.max(5, Math.min(500, Number.isFinite(rawHold) ? rawHold : 35));
+    const minGapMs = Math.max(0, Math.min(500, Number.isFinite(rawGap) ? rawGap : 30));
+    const maxLossMs = Math.max(0, Math.min(5000, Number.isFinite(rawLoss) ? rawLoss : 0));
+    const onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : () => {};
+
+    const hasExact = Array.isArray(coreState.lastImportTransitionsMs) && coreState.lastImportTransitionsMs.length > 0;
+    const hasEvents = coreState.tasEvents.length > 0;
+    if (!hasExact && !hasEvents) {
+      return { ok: false, error: 'Geen TAS-inputs geladen in de Editor.' };
+    }
+
+    if (ns.evolver?.state?.running) {
+      return { ok: false, error: 'Stop eerst de AI-evolutie voordat je de 1000Hz Smoother draait.' };
+    }
+
+    if (!ns.physicsPool || typeof ns.physicsPool.evaluateGeneration !== 'function') {
+      return smoothCurrentTas({ minHoldMs, minGapMs });
+    }
+
+    smoothCancelled = false;
+    const targetFps = clock.state.fixedFps || 60;
+    const src = hasExact
+      ? {
+          transitions: coreState.lastImportTransitionsMs.map((t) => ({ ...t })),
+          durationMs: coreState.lastImportDurationMs || 0,
+        }
+      : eventsToTransitionsMs(coreState.tasEvents, targetFps);
+
+    const beforeTransCount = src.transitions.length;
+    const lastTrMs = src.transitions.length > 0 ? src.transitions[src.transitions.length - 1].frame : 0;
+    const estDurationMs = Math.max(src.durationMs || 0, lastTrMs + 500, 3000);
+    const targetFrames = Math.min(120000, Math.max(15000, estDurationMs + 4500));
+    const workerCount = Math.min(
+      8,
+      Math.max(2, Number(ns.evolver?.config?.workerCount) || navigator.hardwareConcurrency || 4)
+    );
+
+    const evalOpts = (genomes) => ({
+      generation: 9999,
+      workerCount: Math.min(workerCount, Math.max(1, genomes.length)),
+      targetFrames,
+      crashConfig: { stuckTimeoutMs: 1200, stuckSpeedThreshold: 8 },
+      genomes: genomes.map((tr) => ({ rawTransitions: tr })),
+    });
+
+    const evalTransitionsBatch = async (transitionsList) => {
+      const res = await ns.physicsPool.evaluateGeneration(evalOpts(transitionsList));
+      return Array.isArray(res) ? res : (Array.isArray(res?.results) ? res.results : []);
+    };
+
+    // Bewaar backup voor 1-klik Undo
+    coreState.lastSmoothBackup = {
+      tasEvents: coreState.tasEvents.map((e) => ({ ...e })),
+      lastImportTransitionsMs: hasExact
+        ? coreState.lastImportTransitionsMs.map((t) => ({ ...t }))
+        : null,
+      lastImportDurationMs: coreState.lastImportDurationMs || 0,
+    };
+
+    onProgress({ text: 'Baseline 1000Hz meten...', pct: 5 });
+
+    let baseSummary;
+    try {
+      const baseResults = await evalTransitionsBatch([src.transitions]);
+      baseSummary = baseResults?.[0];
+    } catch (err) {
+      return {
+        ok: false,
+        error: err?.message || '1000Hz WASM niet gereed â€” open eerst een track in PolyTrack.',
+      };
+    }
+
+    if (!baseSummary) {
+      return { ok: false, error: 'Geen resultaat uit 1000Hz WASM-engine.' };
+    }
+
+    const baseFinished = Boolean(baseSummary.finished && baseSummary.finishMs > 500);
+    const baseFinishMs = baseFinished ? baseSummary.finishMs : null;
+    const allowedMaxFinishMs = baseFinished ? baseFinishMs + maxLossMs : Infinity;
+    const baseScore = scoreNonFinishSummary(baseSummary);
+
+    let bestFinishMs = baseFinishMs;
+    let bestScore = baseScore;
+    let currentChanMap = transitionsToChannelIntervals(src.transitions, estDurationMs);
+    let currentTrans = channelMapToTransitionsMs(currentChanMap);
+    const initialIssues = countNoisyIssues(currentChanMap, minHoldMs, minGapMs);
+
+    if (initialIssues.issues === 0) {
+      return {
+        ok: true,
+        verified: true,
+        beforeTransitions: beforeTransCount,
+        afterTransitions: currentTrans.length,
+        baseFinishMs,
+        afterFinishMs: bestFinishMs,
+        acceptedClusters: 0,
+        totalClusters: 0,
+        message: 'Run bevat al geen inputs korter dan de drempel!',
+      };
+    }
+
+    const isPassing = (sum) => {
+      if (!sum) return false;
+      if (baseFinished) {
+        return Boolean(sum.finished && sum.finishMs > 500 && sum.finishMs <= allowedMaxFinishMs);
+      }
+      if (sum.finished && sum.finishMs > 500) return true;
+      return (sum.maxCp || 0) >= (baseSummary.maxCp || 0) && scoreNonFinishSummary(sum) >= baseScore - 150;
+    };
+
+    const pickWinner = (cands, sums) => {
+      let winner = null;
+      let winnerIssues = Infinity;
+      let winnerTransLen = Infinity;
+      let winnerTime = Infinity;
+
+      for (let i = 0; i < cands.length; i++) {
+        const s = sums[i];
+        if (!isPassing(s)) continue;
+        const iss = countNoisyIssues(cands[i].chanMap, minHoldMs, minGapMs).issues;
+        const tLen = cands[i].transitions.length;
+        const fMs = s.finished && s.finishMs > 500 ? s.finishMs : Infinity;
+
+        // Kies eerst minste ruis-issues, dan snelste tijd (of minste transities bij gelijke tijd)
+        const better =
+          !winner ||
+          iss < winnerIssues ||
+          (iss === winnerIssues && fMs < winnerTime - 3) ||
+          (iss === winnerIssues && Math.abs(fMs - winnerTime) <= 3 && tLen < winnerTransLen);
+
+        if (better) {
+          winner = { cand: cands[i], sum: s };
+          winnerIssues = iss;
+          winnerTransLen = tLen;
+          winnerTime = fMs;
+        }
+      }
+      return winner;
+    };
+
+    // Snelle check: probeer eerst 1 globale smooth pass als "instant win"
+    const globalSmoothed = smoothTransitionsMs(src.transitions, estDurationMs, { minHoldMs, minGapMs });
+    if (globalSmoothed.length > 0 && globalSmoothed.length < currentTrans.length && !smoothCancelled) {
+      onProgress({ text: 'Snelle globale 1000Hz check...', pct: 12 });
+      try {
+        const gRes = await evalTransitionsBatch([globalSmoothed]);
+        if (isPassing(gRes?.[0])) {
+          currentTrans = globalSmoothed;
+          currentChanMap = transitionsToChannelIntervals(globalSmoothed, estDurationMs);
+          if (gRes[0].finished && gRes[0].finishMs > 500) bestFinishMs = gRes[0].finishMs;
+          applySmoothedResultToEditor(currentTrans, bestFinishMs || estDurationMs);
+          return {
+            ok: true,
+            verified: true,
+            beforeTransitions: beforeTransCount,
+            afterTransitions: currentTrans.length,
+            baseFinishMs,
+            afterFinishMs: bestFinishMs,
+            acceptedClusters: initialIssues.issues,
+            totalClusters: initialIssues.issues,
+          };
+        }
+      } catch (_) {}
+    }
+
+    // Anders: cluster-voor-cluster impuls-behoudende 1000Hz WASM verificatie!
+    let acceptedClusters = 0;
+    let totalClustersChecked = 0;
+    const skippedKeys = new Set();
+
+    // Maximaal 2 rondes (ronde 2 ruimt eventueel nieuw ontstane micro-gaps op)
+    for (let pass = 0; pass < 2 && !smoothCancelled; pass++) {
+      let clusters = findNoisyClusters(currentChanMap, minHoldMs, minGapMs)
+        .filter((c) => !skippedKeys.has(`${c.bit}:${c.tStart}:${c.tEnd}`));
+      if (clusters.length === 0) break;
+
+      const passTotal = clusters.length;
+      let processed = 0;
+
+      while (clusters.length > 0 && !smoothCancelled) {
+        const cluster = clusters[0];
+        const cKey = `${cluster.bit}:${cluster.tStart}:${cluster.tEnd}`;
+        processed++;
+        totalClustersChecked++;
+
+        const pct = Math.min(96, Math.round(15 + (processed / Math.max(1, passTotal)) * 80));
+        const timeStr = bestFinishMs ? `${(bestFinishMs / 1000).toFixed(3)}s` : `CP ${baseSummary.maxCp || 0}`;
+        onProgress({
+          text: `1000Hz check ${processed}/${passTotal} â€¢ ${currentTrans.length} trans â€¢ ${timeStr}`,
+          pct,
+        });
+
+        const cands = buildClusterCandidates(currentChanMap, cluster, minHoldMs);
+        if (cands.length === 0) {
+          skippedKeys.add(cKey);
+          clusters = clusters.slice(1);
+          continue;
+        }
+
+        let winner = null;
+        try {
+          const sums = await evalTransitionsBatch(cands.map((c) => c.transitions));
+          winner = pickWinner(cands, sums);
+
+          // Rescue Pass: als geen enkele lokale variant direct haalde, test micro-compensatie op de eerstvolgende stuurbeweging!
+          if (!winner && !smoothCancelled && cands.length > 0) {
+            // Kies de kandidaat die het dichtst bij finishen / beste score kwam
+            let bestFailedIdx = 0;
+            let bestFailedScore = -Infinity;
+            for (let k = 0; k < sums.length; k++) {
+              const sc = sums[k]?.finished
+                ? 10000000 - (sums[k].finishMs || 99999)
+                : scoreNonFinishSummary(sums[k]);
+              if (sc > bestFailedScore) {
+                bestFailedScore = sc;
+                bestFailedIdx = k;
+              }
+            }
+            const compCands = buildNextTurnCompensationCandidates(
+              cands[bestFailedIdx].chanMap,
+              cluster.tEnd,
+              minHoldMs
+            );
+            if (compCands.length > 0) {
+              const compSums = await evalTransitionsBatch(compCands.map((c) => c.transitions));
+              winner = pickWinner(compCands, compSums);
+            }
+          }
+        } catch (err) {
+          if (smoothCancelled) break;
+          console.warn('[PolyTrack TAS] Smoother batch error:', err);
+        }
+
+        if (winner) {
+          currentChanMap = winner.cand.chanMap;
+          currentTrans = winner.cand.transitions;
+          acceptedClusters++;
+          if (winner.sum.finished && winner.sum.finishMs > 500) {
+            bestFinishMs = winner.sum.finishMs;
+          } else {
+            bestScore = Math.max(bestScore, scoreNonFinishSummary(winner.sum));
+          }
+          // Herbereken resterende clusters na acceptatie (indices kunnen zijn verschoven)
+          clusters = findNoisyClusters(currentChanMap, minHoldMs, minGapMs)
+            .filter((c) => !skippedKeys.has(`${c.bit}:${c.tStart}:${c.tEnd}`));
+        } else {
+          skippedKeys.add(cKey);
+          clusters = clusters.slice(1);
+        }
+      }
+    }
+
+    applySmoothedResultToEditor(currentTrans, bestFinishMs || estDurationMs);
+
+    return {
+      ok: true,
+      verified: true,
+      cancelled: smoothCancelled,
+      beforeTransitions: beforeTransCount,
+      afterTransitions: currentTrans.length,
+      baseFinishMs,
+      afterFinishMs: bestFinishMs,
+      acceptedClusters,
+      totalClusters: totalClustersChecked,
+      remainingIssues: countNoisyIssues(currentChanMap, minHoldMs, minGapMs).issues,
+    };
+  }
+
+  function smoothCurrentTas(opts = {}) {
+    const hasExact = Array.isArray(coreState.lastImportTransitionsMs) && coreState.lastImportTransitionsMs.length > 0;
+    const hasEvents = coreState.tasEvents.length > 0;
+    if (!hasExact && !hasEvents) {
+      return { ok: false, beforeCount: 0, afterCount: 0 };
+    }
+
+    const targetFps = clock.state.fixedFps || 60;
+    const beforeEventsCount = coreState.tasEvents.length;
+
+    // Bewaar backup voor 1-klik Undo
+    coreState.lastSmoothBackup = {
+      tasEvents: coreState.tasEvents.map((e) => ({ ...e })),
+      lastImportTransitionsMs: hasExact
+        ? coreState.lastImportTransitionsMs.map((t) => ({ ...t }))
+        : null,
+      lastImportDurationMs: coreState.lastImportDurationMs || 0,
+    };
+
+    const src = hasExact
+      ? {
+          transitions: coreState.lastImportTransitionsMs,
+          durationMs: coreState.lastImportDurationMs || 0,
+        }
+      : eventsToTransitionsMs(coreState.tasEvents, targetFps);
+
+    const beforeTransCount = src.transitions.length;
+    const smoothedTrans = smoothTransitionsMs(src.transitions, src.durationMs, opts);
+
+    // Converteer schone 1000Hz transitions terug naar Editor-events (op targetFps)
+    const ratio = targetFps / 1000;
+    const timelineForEditor = smoothedTrans.map((t) => ({
+      frame: Math.max(0, Math.round(t.frame * ratio)),
+      bits: t.bits,
+    }));
+    const newEditorEvents = stateTimelineToEvents(timelineForEditor);
+
+    // Behoud eventuele niet-WASD events (Space/R/T) ongewijzigd
+    const extraEvents = coreState.tasEvents
+      .filter((e) => !KEY_BIT[e.code])
+      .map(({ frame, type, code, key, keyCode }) => ({ frame, type, code, key, keyCode }));
+
+    const mergedEvents = [...newEditorEvents, ...extraEvents].sort((a, b) => a.frame - b.frame);
+
+    coreState.lastImportTransitionsMs = smoothedTrans;
+    coreState.lastImportDurationMs = src.durationMs;
+    importEvents(mergedEvents, true);
+
+    return {
+      ok: true,
+      beforeCount: beforeEventsCount,
+      afterCount: coreState.tasEvents.length,
+      beforeTransitions: beforeTransCount,
+      afterTransitions: smoothedTrans.length,
+    };
+  }
+
+  function undoLastSmooth() {
+    if (!coreState.lastSmoothBackup) return false;
+    const b = coreState.lastSmoothBackup;
+    coreState.lastSmoothBackup = null;
+    coreState.lastImportTransitionsMs = b.lastImportTransitionsMs;
+    coreState.lastImportDurationMs = b.lastImportDurationMs;
+    importEvents(b.tasEvents, true);
+    return true;
   }
 
   // =========================================================================
@@ -409,6 +1201,7 @@
     if (bits & 8) out.push('KeyA');
     return out;
   }
+
 
   function stateTimelineToEvents(stateTimeline) {
     // stateTimeline: [{ frame, bits }] gesorteerd op frame
@@ -729,7 +1522,7 @@
         }
       }
 
-      // Eén regel per frame zonder framenummer: "W", "WA", "WD", "-"
+      // EÃ©n regel per frame zonder framenummer: "W", "WA", "WD", "-"
       if (/^(?:[wasdrt]+|none|idle|-|_)$/i.test(line)) {
         const codes = normalizeKeyCodesFromToken(line);
         timeline.push({ frame: idx, bits: codesToBits(codes) });
@@ -1029,13 +1822,17 @@
     const res = await parseUniversalTasInput(rawText, options);
     coreState.lastImportTransitionsMs = res.transitionsMs;
     coreState.lastImportDurationMs = res.durationMs;
-    importEvents(res.events);
+    importEvents(res.events, true);
     return res;
   }
 
-  function importEvents(arr) {
+  function importEvents(arr, preserveExact = false) {
     if (!Array.isArray(arr)) throw new Error('JSON moet een array zijn');
     stopPlayback();
+    if (!preserveExact) {
+      coreState.lastImportTransitionsMs = null;
+      coreState.lastImportDurationMs = 0;
+    }
     coreState.tasEvents = arr.map((e) => {
       const info = TRACKED_KEYS.get(e.code) || { key: e.key || 'w', keyCode: e.keyCode || 87 };
       return {
@@ -1363,7 +2160,7 @@
     }
   });
 
-  // Initiële sync naar chrome.storage zodat popup direct runs kan tonen
+  // InitiÃ«le sync naar chrome.storage zodat popup direct runs kan tonen
   saveJson(STORAGE_KEYS.runs, coreState.runs);
 
   ns.coreInitialized = true;
@@ -1382,6 +2179,10 @@
     updateEvent,
     deleteEvent,
     shiftAllFrames,
+    smoothCurrentTas,
+    smoothCurrentTasVerified,
+    cancelSmooth,
+    undoLastSmooth,
     clearEvents,
     importEvents,
     parseUniversalTasInput,

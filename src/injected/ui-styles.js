@@ -17,19 +17,19 @@
       box-sizing: border-box;
     }
 
-    /* Main Panel */
+    /* Main Panel — Optie A: 2-Koloms Command Center */
     #pt-tas-panel {
       pointer-events: auto;
       position: fixed;
-      top: 16px;
-      right: 16px;
-      width: 340px;
-      max-height: calc(100vh - 32px);
-      background: rgba(15, 23, 42, 0.92);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(148, 163, 184, 0.25);
+      top: 14px;
+      right: 14px;
+      width: min(656px, calc(100vw - 24px));
+      max-height: calc(100vh - 28px);
+      background: rgba(15, 23, 42, 0.93);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.28);
       border-radius: 12px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6);
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -39,12 +39,12 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 10px 14px;
-      background: rgba(30, 41, 59, 0.95);
+      padding: 8px 12px;
+      background: rgba(30, 41, 59, 0.96);
       border-bottom: 1px solid rgba(148, 163, 184, 0.2);
       cursor: move;
       font-weight: 600;
-      font-size: 13px;
+      font-size: 12.5px;
     }
     .pt-badge {
       font-size: 10px;
@@ -93,28 +93,90 @@
 
     /* Body & Sections */
     .pt-body {
-      padding: 12px 14px;
+      padding: 10px 12px;
       overflow-y: auto;
+      scrollbar-gutter: stable;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      font-size: 12px;
+      gap: 8px;
+      font-size: 11.5px;
     }
     .pt-tab-pane {
       display: none;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
     .pt-tab-pane.active { display: flex; }
+
+    /* 2-Koloms Command Center Grid */
+    .pt-grid-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+      gap: 9px;
+      align-items: stretch;
+    }
+    .pt-col {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+    }
+    .pt-toggle-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px 8px;
+    }
+    .pt-toggle-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 6px;
+      padding: 4px 6px;
+      cursor: pointer;
+      font-size: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .pt-toggle-item span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pt-param-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .pt-param-cell {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 6px;
+      padding: 3px 5px;
+      font-size: 10px;
+      color: #94a3b8;
+    }
+    .pt-param-cell .pt-input,
+    .pt-param-cell .pt-select {
+      padding: 2px 4px;
+      font-size: 10.5px;
+      width: 46px;
+      text-align: right;
+    }
 
     .pt-section {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      background: rgba(30, 41, 59, 0.45);
-      border: 1px solid rgba(148, 163, 184, 0.14);
+      gap: 5px;
+      background: rgba(30, 41, 59, 0.48);
+      border: 1px solid rgba(148, 163, 184, 0.16);
       border-radius: 8px;
-      padding: 9px 10px;
+      padding: 7px 9px;
     }
     .pt-row {
       display: flex;
@@ -142,6 +204,61 @@
       font-size: 11px;
       text-align: center;
       color: #93c5fd;
+    }
+    .pt-stats > div {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      height: 16px;
+      line-height: 16px;
+    }
+    .pt-line-fixed {
+      height: 16px;
+      line-height: 16px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .pt-line-fixed-2 {
+      height: 28px;
+      line-height: 14px;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+    .pt-fit-times {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 6px;
+      padding: 4px 6px;
+      height: 36px;
+      align-items: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-align: center;
+    }
+    .pt-fit-times > div {
+      min-width: 0;
+      overflow: hidden;
+    }
+    .pt-fit-times span {
+      display: block;
+      font-size: 9px;
+      line-height: 11px;
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+    .pt-fit-times strong {
+      display: block;
+      font-size: 11px;
+      line-height: 15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     /* Inputs & Buttons */
@@ -258,8 +375,8 @@
       color: #94a3b8;
       text-align: center;
       border-top: 1px solid rgba(148, 163, 184, 0.15);
-      padding: 7px 10px;
-      background: rgba(15, 23, 42, 0.85);
+      padding: 5px 10px;
+      background: rgba(15, 23, 42, 0.88);
     }
 
     /* Floating Open Button */
